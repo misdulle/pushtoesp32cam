@@ -586,30 +586,41 @@ pitches are verified to exactly 7.4 mm, and a full raster decode (the
 `devtools/make_test_target_svg.py` generates a print-and-shoot check
 target in the real instrument geometry: `devtools/ha_test_target.svg`
 (A4 portrait) holds 10 well-separated fields in a 2 x 5 grid, EACH
-MEANT TO BE SHOT INDIVIDUALLY (not a continuous strip to slide). Each
-field is one complete radial anatomy column: a code strip (27 cells,
-each field its own code) centred on its long 5-min mark, the 1-min
-short marks at the fifths (anchored at the rim, in their band to the
-right of the codes), and a thin pointer line in the pointer zone at a
-field-specific height (offsets -3.33 .. +3.33 mm, odd multiples of a
-quarter 1-min step, so no pointer ever coincides with a mark: each
-pointer ends on its left where the tics start, at the rim). A gray
-crosshair left of each field marks the aiming point, and the expected
-reading is printed below each field (F1: CODE=0 ... F10: CODE=287,
-with the pointer offset).
+MEANT TO BE SHOT INDIVIDUALLY. Each field is a drawn rectangle
+representing the FULL CAMERA FOV (default 26.21 x 13.5 mm -- full
+radial anatomy x the measured tangential FOV; retune with
+`--fov-w/--fov-h` to your camera's actual view): place the paper under
+the camera so the printed frame coincides with the camera view.
 
-Fields are spaced farther apart than the ~13.5 mm tangential FOV
-(25 mm row pitch, wide column gap), so aiming at one field puts no
-neighbour in frame and the expected `/raw` (or `/pos`) reading is
-simply that field's code. Print at 100 % scale (verify the 74 mm bar
-= 10 pitches with a ruler). At the 18 mm radial FOV only the code zone
-fits in view -- the tic/pointer bands lie outside (expected); the
-target still verifies cell size (`CAL_CELL_PX`), strip-region
-placement, and Gray order (`CIRCLE_STRIP_FLIP`) field by field.
+Inside each frame the scene is simulated as the camera sees it:
+
+- the fixed pointer line at the frame's MID-HEIGHT (the pointer is
+  fixed, roughly at half FOV height), running from the rim (where the
+  tics' anchored right-hand ends are) across the pointer zone only;
+- code strips as horizontal bands at the exact 7.4 mm pitch, code zone
+  starting at the frame's left edge (the aim position); with the
+  ~13.5 mm tangential FOV spanning ~1.8 pitches, POTENTIALLY 2 CODES
+  ARE VISIBLE: the nearest strip at a per-field sweep phase
+  (-3.33 .. +3.33 mm, odd quarter-1-min-step offsets, never coinciding
+  with a mark) plus the neighbouring strips (codes +/-1) drawn and
+  CLIPPED at the frame edge exactly as the real view would cut them;
+- the 1-min/5-min marks in their band to the right, anchored at the
+  rim.
+
+The expected reading is the strip NEAREST the pointer: printed below
+each frame (F1: CODE=0 ... F10: CODE=287, with the pointer offset and
+which neighbour codes are also in view -- those must NOT be returned).
+Captions and labels stay outside the frames. Print at 100 % scale
+(verify the 74 mm bar = 10 pitches with a ruler). At an 18 mm radial
+FOV only the code zone fits in view -- regenerate with `--fov-w 18`
+for that case (the rim/pointer then lie outside the frame by
+construction).
 
 ```
 python3 devtools/make_test_target_svg.py                    # default 10 fields
 python3 devtools/make_test_target_svg.py --codes 5 100 200  # custom selection
+python3 devtools/make_test_target_svg.py --fov-w 18 --fov-h 13.5
+python3 devtools/make_test_target_svg.py --wrap 360         # DEC neighbour codes
 ```
 
 ## Next steps
