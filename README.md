@@ -246,6 +246,13 @@ numbers that matter for fixing it:
   with `?all=1` sweeps the whole ladder. `fps_max` is the continuous
   rate; the working default is SVGA (800x600, ~5.6 fps measured on the
   OV3660 - the biggest image meeting the 5 fps target).
+- `GET /celpx` -> runtime `CAL_CELL_PX` adjustment without re-flashing:
+  no arguments reports the current value, `?v=N` sets it (1..32, at the
+  640-column reference; effective pitch = N x frame_width/640 px) and
+  persists it in NVS (survives reboot and re-flash), `?v=0` restores
+  the compile-time default. Iterate with `/raw` and the `/pos` error
+  messages (e.g. `widest dark run=Npx, marker should be 11..13x
+  cell=Mpx` -> set v so that v x width/640 = N/12).
 - `GET /led` -> flash LED (GPIO4) control: `?on=1` on at full
   brightness, `?on=1&level=0..255` for PWM brightness, `?on=0` off;
   no arguments reports the state (`LED=on level=N` / `LED=off`).

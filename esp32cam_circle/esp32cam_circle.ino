@@ -34,6 +34,7 @@
 #include "esp_camera.h"
 #include <WiFi.h>
 #include <WebServer.h>
+#include <Preferences.h>
 #include <stdarg.h>
 /*
   lwip statistics: tcp.xmit counts retransmitted segments. Multi-second
@@ -114,6 +115,9 @@
                   sketch-scale FOV (25.7 mm radial over 800 px at
                   SVGA -> 16 px/cell -> 12.8 at 640). Max ~21 at VGA,
                   ~27 at SVGA (27 cells must fit the strip region).
+                  Runtime-adjustable without re-flashing via
+                  GET /celpx?v=N (NVS-persisted; ?v=0 restores this
+                  default).
   STRIP_COL_*     columns covered by the strips' radial extent
                   (scaled the same way). The coverage scan runs over
                   these columns only, so the graduated marks (in
@@ -174,6 +178,15 @@ unsigned long maxLoopGapMs = 0;
   that PWM level. The flash LED is GPIO4 on the AI-Thinker board.
 */
 int ledManual = -1;
+
+/*
+  Runtime-adjustable CAL_CELL_PX (GET /celpx). Holds the radial cell
+  pitch in px at the 640-column reference, same units as the CAL_CELL_PX
+  define (the compile-time value is the default); persisted in NVS so a
+  calibrated value survives reboots and re-flash.
+*/
+int cellPx640 = CAL_CELL_PX;
+Preferences prefs;
 
 /*
   Bench heartbeat: blinks the on-board (flash) LED without blocking.
@@ -325,11 +338,12 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
     return false;
   }
   /*
-    Geometry is calibrated for VGA (CAL_CELL_PX at 640 columns); scale
-    with the frame width (the radial direction is X). PSRAM-less
-    modules get QVGA so the grayscale framebuffer fits in DRAM.
+    Geometry is calibrated for VGA (cellPx640 = CAL_CELL_PX units at 640
+    columns; runtime-adjustable via GET /celpx); scale with the frame
+    width (the radial direction is X). PSRAM-less modules get QVGA so
+    the grayscale framebuffer fits in DRAM.
   */
-  int cellPx = (int)(CAL_CELL_PX * w / 640.0f + 0.5f);
+  int cellPx = (int)(cellPx640 * w / 640.0f + 0.5f);
   if (cellPx < 1) cellPx = 1;
 
   /* uint32_t bins: a strip region can hold >65535 pixels of one level. */
@@ -688,6 +702,9 @@ void handleDebug() {
          String(maxLoopGapMs) + "\n";
   msg += "led=" + String(ledManual > 0 ? "on level=" + String(ledManual)
                                        : String("off")) + "\n";
+  msg += "celpx=" + String(cellPx640) +
+         (cellPx640 == CAL_CELL_PX ? String(" (default)") : String("")) +
+         "\n";
 #if LWIP_STATS && TCP_STATS
   /*
     tcp_xmit = retransmitted TCP segments since boot. Growing fast =
@@ -882,6 +899,38 @@ void handleBench() {
     s->set_framesize(s, origFs);
     delay(150);
   }
+  reply(200, msg);
+}
+
+/*
+  Runtime CAL_CELL_PX: GET /celpx reports, ?v=N sets (NVS-persisted),
+  ?v=0 or ?default=1 restores the compile-time default. Same 640-column
+  reference units as the define: effective pitch at frame width W is
+  v*W/640 px. Use /raw + /pos error messages to iterate, /debug to see
+  the current value.
+*/
+void handleCellPx() {
+  if (server.hasArg("v")) {
+    int v = server.arg("v").toInt();
+    if (v <= 0) {
+      v = CAL_CELL_PX;
+      prefs.putInt("celpx", v);
+      cellPx640 = v;
+      reply(200, "CAL_CELL_PX=" + String(v) + " (compile default)\n");
+      return;
+    }
+    if (v > 32) {
+      reply(400, "ERROR=v out of range (1..32 at 640 cols)\n");
+      return;
+    }
+    cellPx640 = v;
+    prefs.putInt("celpx", v);
+    reply(200, "CAL_CELL_PX=" + String(v) + " (saved)\n");
+    return;
+  }
+  String msg = "CAL_CELL_PX=" + String(cellPx640);
+  if (cellPx640 == CAL_CELL_PX) msg += " (compile default)";
+  msg += "\n";
   reply(200, msg);
 }
 
@@ -1126,6 +1175,12 @@ void setup() {
   */
   pinMode(HEARTBEAT_LED_PIN, OUTPUT);
   digitalWrite(HEARTBEAT_LED_PIN, LOW);
+
+  /* Load the persisted cell-pitch calibration (default = the define). */
+  prefs.begin("circ", false);
+  cellPx640 = prefs.getInt("celpx", CAL_CELL_PX);
+  if (cellPx640 < 1 || cellPx640 > 32) cellPx640 = CAL_CELL_PX;
+  VLOG("[nvs] CAL_CELL_PX=%d\n", cellPx640);
   VLOG("=== esp32cam_circle boot: axis=%s verbose-serial=%d ===\n",
        (CIRCLE_AXIS == AXIS_HA) ? "HA" : "DEC", VERBOSE_SERIAL);
 
@@ -1190,6 +1245,7 @@ void setup() {
   ROUTE("/bench", handleBench);
   ROUTE("/fill", handleFill);
   ROUTE("/led", handleLed);
+  ROUTE("/celpx", handleCellPx);
   ROUTE("/init", handleReinit);
   server.begin();
   VLOG("[http] web server up on port 80, initializing camera\n");
