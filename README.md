@@ -221,6 +221,13 @@ Endpoints:
   with `?all=1` sweeps the whole ladder. `fps_max` is the continuous
   rate; the working default is SVGA (800x600, ~5.6 fps measured on the
   OV3660 - the biggest image meeting the 5 fps target).
+- `GET /led` -> flash LED (GPIO4) control: `?on=1` on at full
+  brightness, `?on=1&level=0..255` for PWM brightness, `?on=0` off;
+  no arguments reports the state (`LED=on level=N` / `LED=off`).
+  Manual control suspends the heartbeat blinker until turned off.
+  The LED points at the circle: with fixed exposure it shifts the
+  band levels - useful to test illumination, but turn it off for
+  `/pos` readings.
 - `GET /init` -> retry camera init without rebooting (the sketch never
   restarts on camera failure: WiFi and the diagnostics endpoints stay
   up so you can iterate over HTTP alone).

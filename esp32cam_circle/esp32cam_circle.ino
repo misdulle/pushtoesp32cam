@@ -168,6 +168,12 @@ unsigned long lastDecodeMs = 0;
 unsigned long wifiDisc = 0;
 unsigned long loopStalls = 0;
 unsigned long maxLoopGapMs = 0;
+/*
+  Manual flash-LED control (GET /led): -1 = no manual state (the
+  optional heartbeat blinker owns the pin), 0 = off, 1..255 = on at
+  that PWM level. The flash LED is GPIO4 on the AI-Thinker board.
+*/
+int ledManual = -1;
 
 /*
   Bench heartbeat: blinks the on-board (flash) LED without blocking.
@@ -636,6 +642,8 @@ void handleDebug() {
          String(wifiDisc) + "\n";
   msg += "loop_stalls=" + String(loopStalls) + " loop_max_gap_ms=" +
          String(maxLoopGapMs) + "\n";
+  msg += "led=" + String(ledManual > 0 ? "on level=" + String(ledManual)
+                                       : String("off")) + "\n";
 #if LWIP_STATS && TCP_STATS
   /*
     tcp_xmit = retransmitted TCP segments since boot. Growing fast =
@@ -831,6 +839,42 @@ void handleBench() {
     delay(150);
   }
   reply(200, msg);
+}
+
+/*
+  Flash LED (GPIO4, AI-Thinker) on/off on demand - handy for aiming and
+  focusing, and for testing how illumination changes the decode.
+    /led            report current state
+    /led?on=1       on at full brightness (or ?on=1&level=0..255)
+    /led?on=0       off (returns the pin to the heartbeat blinker)
+  Manual control suspends the heartbeat blinker until turned off again.
+  NOTE: the LED points at the circle - with fixed exposure, extra light
+  shifts the band levels (check with /debug); turn it off for /pos.
+*/
+void handleLed() {
+  if (server.hasArg("on")) {
+    int on = server.arg("on").toInt();
+    if (on) {
+      int level = 255;
+      if (server.hasArg("level")) {
+        level = server.arg("level").toInt();
+        if (level < 0) level = 0;
+        if (level > 255) level = 255;
+      }
+      ledManual = level;
+      analogWrite(HEARTBEAT_LED_PIN, level);
+      reply(200, "LED=on level=" + String(level) + "\n");
+    } else {
+      ledManual = -1;
+      analogWrite(HEARTBEAT_LED_PIN, 0);
+      digitalWrite(HEARTBEAT_LED_PIN, LOW);
+      reply(200, "LED=off\n");
+    }
+    return;
+  }
+  reply(200, String("LED=") +
+         (ledManual > 0 ? String("on level=") + String(ledManual)
+                        : String("off")) + "\n");
 }
 
 /*
@@ -1032,6 +1076,12 @@ void handleBmp() {
 
 void setup() {
   Serial.begin(115200);
+  /*
+    Flash LED off from the start (GPIO4 floats until pinned; it must
+    not add light to the fixed-exposure decode).
+  */
+  pinMode(HEARTBEAT_LED_PIN, OUTPUT);
+  digitalWrite(HEARTBEAT_LED_PIN, LOW);
   VLOG("=== esp32cam_circle boot: axis=%s verbose-serial=%d ===\n",
        (CIRCLE_AXIS == AXIS_HA) ? "HA" : "DEC", VERBOSE_SERIAL);
 
@@ -1095,6 +1145,7 @@ void setup() {
   ROUTE("/jpg", handleJpg);
   ROUTE("/bench", handleBench);
   ROUTE("/fill", handleFill);
+  ROUTE("/led", handleLed);
   ROUTE("/init", handleReinit);
   server.begin();
   VLOG("[http] web server up on port 80, initializing camera\n");
@@ -1142,7 +1193,7 @@ void loop() {
   static unsigned long lastBlink = 0;
   static bool ledOn = false;
   unsigned long now = millis();
-  if (now - lastBlink >= HEARTBEAT_LED_MS) {
+  if (ledManual < 0 && now - lastBlink >= HEARTBEAT_LED_MS) {
     lastBlink = now;
     ledOn = !ledOn;
     digitalWrite(HEARTBEAT_LED_PIN, ledOn);
