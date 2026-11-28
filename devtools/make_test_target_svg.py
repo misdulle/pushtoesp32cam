@@ -1,24 +1,30 @@
 #!/usr/bin/env python3
 """Generate a printable calibration target (SVG, A4 portrait).
 
-A print-and-slide test scene in the REAL instrument geometry (same mm
-constants as make_test_image.py / the strip sheets): 10 code strips at
-the exact 7.4 mm pitch (each a different code), the 1-min/5-min
-graduation marks in their band to the right (anchored at the rim), and
-a thin pointer line at 10 different heights (P1..P10) in the pointer
-zone - each pointer line sits at another phase relative to the strip
-centres (five sub-sector phases), offset a quarter of a 1-min step off
-the graduation marks so every pointer stays a separate line: it ends
-on its left-hand side where the graduation tics start (on their
-right-hand side, at the rim) and never merges with or crosses a tic.
+A print-and-shoot test scene in the REAL instrument geometry (same mm
+constants as make_test_image.py / the strip sheets): 10 well-separated
+fields on the page, EACH MEANT TO BE SHOT INDIVIDUALLY (not a
+continuous strip to slide). Every field is one complete radial anatomy
+column: a code strip (27 cells, its own code) centred on its long
+5-min mark, the 1-min short marks at the fifths (all anchored at the
+rim, in their band to the right of the codes), and a thin pointer line
+in the pointer zone at a field-specific height. Pointer heights are
+offset odd multiples of a quarter 1-min step (0.37 mm) off the mark
+heights, so every pointer stays a separate line: it ends on its
+left-hand side where the graduation tics start (on their right-hand
+side, at the rim) and never merges with or crosses a tic.
 
-Usage: slide the sheet under the camera (tangential = sheet vertical),
-watch /raw (or /pos), and check the decode against the expected table
-printed below each sheet and on stdout. The full radial anatomy is
-26.2 mm wide; at an 18 mm radial FOV only the code zone fits in view -
-the tic/pointer bands then lie outside the FOV (expected).
+Fields are spaced farther apart than the camera's tangential FOV, so
+aiming at one field puts no neighbour in frame and the expected reading
+is simply that field's code.
 
-  python3 make_test_target_svg.py                    # default 10 codes
+Usage: print at 100 %, shoot field Fi centred in the frame, and check
+/raw (or /pos) against the caption below the field / the table on
+stdout. The full radial anatomy is 26.2 mm wide; at an 18 mm radial FOV
+only the code zone fits in view - the tic/pointer bands then lie
+outside the FOV (expected).
+
+  python3 make_test_target_svg.py                    # default 10 fields
   python3 make_test_target_svg.py --codes 5 100 200  # custom selection
 """
 
@@ -52,129 +58,116 @@ TOTAL_W_MM = RIM_MM + POINTER_ZONE_MM                           # 26.21
 # 10 varied codes: marker-only, sparse, dense, alternating, extremes
 DEFAULT_CODES = [0, 43, 85, 127, 150, 170, 200, 213, 255, 287]
 
-BAND_Y0 = 40.0            # top of the strip band
-X0 = (PAGE_W - TOTAL_W_MM) / 2.0   # strip left edge (zone start)
-RIM_X = X0 + RIM_MM
+# Pointer offset from the field's strip centre, one per field: odd
+# multiples of a quarter 1-min step (0.37 mm) - never on a graduation
+# mark (multiples of 1.48 mm) and never exactly between two strips.
+POINTER_OFFSETS = [-3.33, -2.59, -1.85, -1.11, -0.37,
+                   0.37, 1.11, 1.85, 2.59, 3.33]
 
-
-def sector_center(k, y0=BAND_Y0, sector=SECTOR_MM):
-    return y0 + (k + 0.5) * sector
+# Field grid: 2 columns x 5 rows. Vertical pitch 25 mm and column gap
+# keep neighbouring fields well outside a ~13.5 mm tangential FOV.
+COL_X0 = [40.0, 105.0]    # strip left edge (zone start) per column
+ROW_YC = [45.0, 70.0, 95.0, 120.0, 145.0]   # field centres (strip/long mark)
 
 
 def build(args):
     codes = args.codes
     n = len(codes)
-    band_h = n * SECTOR_MM
     b = []                       # svg body
+    expected = []
+    max_off = 0.0
 
     # title
-    b.append('<text x="%g" y="25" font-size="3.5" font-family="Helvetica, '
+    b.append('<text x="%g" y="22" font-size="3.5" font-family="Helvetica, '
              'Arial, sans-serif" text-anchor="middle" fill="black">'
-             'ESP32-CAM calibration target: %d codes, cell %.4f mm, '
-             'pitch %.1f mm - print at 100 %%, slide vertically'
+             'ESP32-CAM calibration target: %d fields, cell %.4f mm, '
+             'pitch %.1f mm - print at 100 %%, shoot one field at a time'
              '</text>' % (PAGE_W / 2, n, CELL_MM, SECTOR_MM))
 
-    # code strips (only ink inside the strips: the pattern itself)
-    for k, code in enumerate(codes):
-        yc = sector_center(k)
+    for i, code in enumerate(codes):
+        x0 = COL_X0[i % 2]
+        yc = ROW_YC[(i // 2) % 5]
+        rim_x = x0 + RIM_MM
+        d = POINTER_OFFSETS[i % len(POINTER_OFFSETS)] + (i // 10) * 0.74
+        max_off = max(max_off, abs(d))
+        hp = yc + d
+
+        # code strip (only ink inside the strip: the pattern itself)
         for (cs, cn) in pattern_runs(code):
             b.append('<rect x="%g" y="%g" width="%g" height="%g" '
                      'fill="black"/>' % (
-                         X0 + INNER_MARGIN_MM + cs * CELL_MM,
+                         x0 + INNER_MARGIN_MM + cs * CELL_MM,
                          yc - STRIP_HEIGHT_MM / 2.0,
                          cn * CELL_MM, STRIP_HEIGHT_MM))
 
-    # graduation marks: long (5-min) at each strip centre, short (1-min)
-    # at the fifths; anchored at the rim, extending toward the codes
-    for k in range(n):
-        yc = sector_center(k)
+        # graduation marks: long (5-min) at the strip centre, short
+        # (1-min) at the fifths; anchored at the rim, extending toward
+        # the codes
         b.append('<rect x="%g" y="%g" width="%g" height="%g" fill="black"/>'
-                 % (RIM_X - MARK_FRAC_LONG * TIC_ZONE_MM,
+                 % (rim_x - MARK_FRAC_LONG * TIC_ZONE_MM,
                     yc - MARK_W_MM / 2.0,
                     MARK_FRAC_LONG * TIC_ZONE_MM, MARK_W_MM))
-        for d in (-2, -1, 1, 2):
-            ys = yc + d * SECTOR_MM / 5.0
+        for s in (-2, -1, 1, 2):
+            ys = yc + s * SECTOR_MM / 5.0
             b.append('<rect x="%g" y="%g" width="%g" height="%g" '
                      'fill="black"/>' % (
-                         RIM_X - MARK_FRAC_SHORT * TIC_ZONE_MM,
+                         rim_x - MARK_FRAC_SHORT * TIC_ZONE_MM,
                          ys - MARK_W_MM / 2.0,
                          MARK_FRAC_SHORT * TIC_ZONE_MM, MARK_W_MM))
 
-    # pointer lines P1..P10: five sub-sector phases from strip i's
-    # centre, each offset a quarter 1-min step (0.37 mm) off the mark
-    # heights (multiples of SECTOR_MM/5) so no pointer ever coincides
-    # with a tic -- the pointer ends at the rim, clear of the marks.
-    expected = []
-    for i, code in enumerate(codes):
-        d = (i % 5) * SECTOR_MM / 5.0 + SECTOR_MM / 20.0
-        hp = sector_center(i) + d
+        # pointer line: in the pointer zone only; it ends on its left
+        # where the tics start (at the rim) and never crosses a tic
         b.append('<rect x="%g" y="%g" width="%g" height="%g" fill="black"/>'
-                 % (RIM_X, hp - POINTER_W_MM / 2.0,
+                 % (rim_x, hp - POINTER_W_MM / 2.0,
                     POINTER_ZONE_MM, POINTER_W_MM))
         b.append('<text x="%g" y="%g" font-size="1.2" font-family="Helvetica,'
                  ' Arial, sans-serif" text-anchor="start" fill="#999999">'
-                 'P%d</text>' % (RIM_X + POINTER_ZONE_MM + 0.3,
+                 'F%d</text>' % (rim_x + POINTER_ZONE_MM + 0.3,
                                  hp + 0.4, i + 1))
-        # expected decode = strip whose centre is nearest the pointer
-        # (the quarter-step offset also keeps every pointer clear of
-        # the exact mid-point tie between two adjacent strips)
-        j = min(range(n), key=lambda k: (abs(sector_center(k) - hp), k))
-        expected.append((i + 1, hp, j, codes[j]))
 
-    # slide direction arrow (left of the band, outside the strips)
-    ax = X0 - 8
-    b.append('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="black" '
-             'stroke-width="0.4"/>' % (ax, BAND_Y0 + 5, ax,
-                                       BAND_Y0 + band_h - 5))
-    b.append('<polygon points="%g,%g %g,%g %g,%g" fill="black"/>' % (
-        ax - 1.2, BAND_Y0 + band_h - 8, ax + 1.2, BAND_Y0 + band_h - 8,
-        ax, BAND_Y0 + band_h - 4))
-    b.append('<text x="%g" y="%g" font-size="2.2" font-family="Helvetica, '
-             'Arial, sans-serif" text-anchor="middle" fill="black" '
-             'transform="rotate(-90 %g %g)">slide</text>' % (
-                 ax - 2.5, BAND_Y0 + band_h / 2, ax - 2.5,
-                 BAND_Y0 + band_h / 2))
+        # field caption below the field = the expected reading
+        cap_y = yc + max(3.11, abs(d) + 0.4) + 4.0
+        b.append('<text x="%g" y="%g" font-size="2.5" font-family="Helvetica,'
+                 ' Arial, sans-serif" fill="black">'
+                 'F%d: CODE=%d  VALUE=%.5f  (pointer %+.2f mm)</text>'
+                 % (x0, cap_y, i + 1, code, code * 5.0 / 60.0, d))
+
+        expected.append((i + 1, hp, code, d))
+
+        # registration crosshair left of the field (outside the code
+        # band - for aiming only, never decoded)
+        cx, cy = x0 - 5.0, yc
+        b.append('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#999999" '
+                 'stroke-width="0.25"/>' % (cx - 1.25, cy, cx + 1.25, cy))
+        b.append('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="#999999" '
+                 'stroke-width="0.25"/>' % (cx, cy - 1.25, cx, cy + 1.25))
 
     # scale check bar: 10 pitches = 74 mm
-    bar_y = BAND_Y0 + band_h + 12
+    bar_y = ROW_YC[-1] + max_off + 14
     b.append('<rect x="%g" y="%g" width="%g" height="0.6" fill="black"/>'
-             % (X0, bar_y, 10 * SECTOR_MM))
-    for i in range(11):
+             % (COL_X0[0], bar_y, 10 * SECTOR_MM))
+    for k in range(11):
         b.append('<rect x="%g" y="%g" width="0.3" height="2" fill="black"/>'
-                 % (X0 + i * SECTOR_MM, bar_y - 0.7))
+                 % (COL_X0[0] + k * SECTOR_MM, bar_y - 0.7))
     b.append('<text x="%g" y="%g" font-size="2.5" font-family="Helvetica, '
              'Arial, sans-serif" fill="black">%.0f mm = 10 pitches - '
              'verify print scale (100 %%).</text>' % (
-                 X0, bar_y + 6, 10 * SECTOR_MM))
+                 COL_X0[0], bar_y + 6, 10 * SECTOR_MM))
 
-    # expected-decode table: P -> (nearest strip, expected code)
-    ty = bar_y + 16
-    b.append('<text x="%g" y="%g" font-size="2.5" font-family="Helvetica, '
-             'Arial, sans-serif" fill="black">Expected /raw reading when '
-             'pointer Pi sits at the camera mid-height:</text>' % (X0, ty))
-    for col in range(2):
-        for row in range(5):
-            idx = col * 5 + row
-            if idx >= len(expected):
-                break
-            p, _, j, code = expected[idx]
-            b.append('<text x="%g" y="%g" font-size="2.5" '
-                     'font-family="Helvetica, Arial, sans-serif" '
-                     'fill="black">P%d -&gt; strip S%d, CODE=%d '
-                     '(VALUE=%.5f)</text>' % (
-                         X0 + col * 70, ty + 5 + row * 5, p, j + 1, code,
-                         code * 5.0 / 60.0))
+    # footer note
     b.append('<text x="%g" y="%g" font-size="2.2" font-family="Helvetica, '
-             'Arial, sans-serif" fill="#555555">decoder returns the strip '
-             'nearest mid-height; pointer lines and marks are 0.2/0.3 mm '
-             'thin and must never be decoded.</text>' % (X0, ty + 38))
+             'Arial, sans-serif" fill="#555555">shoot each field '
+             'individually, centred in the frame (crosshair); the decoder '
+             'returns that field\'s code; pointer lines and marks are '
+             '0.2/0.3 mm thin and must never be decoded.</text>'
+             % (COL_X0[0], bar_y + 12))
     return b, expected
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--codes', nargs='+', type=int, default=DEFAULT_CODES,
-                    help='one code per strip (default: 10 varied codes)')
+                    help='one code per field (default: 10 varied codes)')
     ap.add_argument('--out', default=None)
     args = ap.parse_args()
     if not (2 <= len(args.codes) <= 24):
@@ -196,10 +189,10 @@ def main():
     with open(out, 'w') as f:
         f.write(svg)
     print('wrote %s (%d bytes)' % (out, os.path.getsize(out)))
-    print('expected readings (pointer -> nearest strip / code):')
-    for (p, hp, j, code) in expected:
-        print('  P%-2d at y=%6.2f mm -> strip S%02d  CODE=%3d  VALUE=%.5f'
-              % (p, hp, j + 1, code, code * 5.0 / 60.0))
+    print('expected readings (shoot field Fi centred -> its code):')
+    for (fi, hp, code, d) in expected:
+        print('  F%-2d pointer at %+6.2f mm from strip centre  '
+              'CODE=%3d  VALUE=%.5f' % (fi, d, code, code * 5.0 / 60.0))
 
 
 if __name__ == '__main__':

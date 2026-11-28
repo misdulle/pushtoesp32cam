@@ -583,27 +583,32 @@ pitches are verified to exactly 7.4 mm, and a full raster decode (the
 
 ## Printable calibration target
 
-`devtools/make_test_target_svg.py` generates a print-and-slide check
+`devtools/make_test_target_svg.py` generates a print-and-shoot check
 target in the real instrument geometry: `devtools/ha_test_target.svg`
-(A4 portrait) holds 10 code strips at the exact 7.4 mm pitch, each a
-different code, with the 1-min/5-min graduation marks in their band to
-the right (anchored at the rim) and a thin pointer line P1..P10 at 10
-different heights in the pointer zone. The pointer phases are offset
-a quarter of a 1-min step off the mark heights, so each pointer stays
-a separate line: it ends on its left where the graduation tics start
-(at the rim) and never merges with or crosses a tic.
+(A4 portrait) holds 10 well-separated fields in a 2 x 5 grid, EACH
+MEANT TO BE SHOT INDIVIDUALLY (not a continuous strip to slide). Each
+field is one complete radial anatomy column: a code strip (27 cells,
+each field its own code) centred on its long 5-min mark, the 1-min
+short marks at the fifths (anchored at the rim, in their band to the
+right of the codes), and a thin pointer line in the pointer zone at a
+field-specific height (offsets -3.33 .. +3.33 mm, odd multiples of a
+quarter 1-min step, so no pointer ever coincides with a mark: each
+pointer ends on its left where the tics start, at the rim). A gray
+crosshair left of each field marks the aiming point, and the expected
+reading is printed below each field (F1: CODE=0 ... F10: CODE=287,
+with the pointer offset).
 
-Usage: print at 100 % scale (verify the 74 mm bar = 10 pitches with a
-ruler), slide the sheet vertically under the camera, and check `/raw`
-(or `/pos`) against the expected table printed below the band and on
-stdout (P1 -> CODE 0 ... P10 -> CODE 287). At the 18 mm radial FOV
-only the code zone fits in view -- the tic/pointer bands lie outside
-(expected); the target still verifies cell size (`CAL_CELL_PX`),
-strip-region placement, Gray order (`CIRCLE_STRIP_FLIP`), and the
-nearest-strip selection across many pointer/strip alignments.
+Fields are spaced farther apart than the ~13.5 mm tangential FOV
+(25 mm row pitch, wide column gap), so aiming at one field puts no
+neighbour in frame and the expected `/raw` (or `/pos`) reading is
+simply that field's code. Print at 100 % scale (verify the 74 mm bar
+= 10 pitches with a ruler). At the 18 mm radial FOV only the code zone
+fits in view -- the tic/pointer bands lie outside (expected); the
+target still verifies cell size (`CAL_CELL_PX`), strip-region
+placement, and Gray order (`CIRCLE_STRIP_FLIP`) field by field.
 
 ```
-python3 devtools/make_test_target_svg.py                    # default 10 codes
+python3 devtools/make_test_target_svg.py                    # default 10 fields
 python3 devtools/make_test_target_svg.py --codes 5 100 200  # custom selection
 ```
 
