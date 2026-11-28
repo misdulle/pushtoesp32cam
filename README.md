@@ -62,9 +62,12 @@ The 1-min marks sit at the fifths between consecutive 5-min marks
   (5-min, at each strip's height) and short (1-min, at the fifths
   between).
 - Fixed part: a single thin pointer line, HORIZONTAL (parallel to the
-  marks), at a fixed height near mid-FOV. It starts at the rim -- the
-  marks' anchored right ends -- and extends rightward to the FOV's
-  edge; it never crosses the code band. The full accuracy comes from
+  marks), at a fixed height near mid-FOV. It does NOT extend throughout
+  the FOV: it ends on its left-hand side where the graduation tics
+  start (on their right-hand side, at the rim -- the marks' anchored
+  right ends) and extends rightward across the 4.56 mm pointer zone
+  only; it never crosses the tic band or the code band. The full
+  accuracy comes from
   interpolating the pointer height between the graduated lines; the
   code just identifies the 5-min line it crosses.
 
@@ -273,20 +276,27 @@ geometry (VGA-calibrated `CAL_CELL_PX`/`STRIP_COL_*` apply to either).
 Calibration knobs at the top of the sketch:
 
 - `CAL_CELL_PX`: expected radial length of one data cell in pixels at
-  640 columns (scaled by the actual frame width). Default 13 -- at
-  the geometry.svg FOV (25.7 mm radial over the frame width) that is
-  the expected value: ~16 px/cell at SVGA, ~13 at 640 columns. The
+  640 columns (scaled by the actual frame width). Default 19 -- from
+  the measured vertical (tangential) FOV of ~13.5 mm over 600 px:
+  44.4 px/mm -> 18 mm radial over the 800 px width at SVGA ->
+  23.4 px/cell -> 18.7 at 640 columns, rounded to 19. The
   marker-length guard is 11..13 x `CAL_CELL_PX`; measure the marker's
-  length along X on a `/jpg` or `/bmp` and divide by 12. All 27 cells
-  must fit in the strip region, so the ceiling is ~21 px at VGA,
-  ~27 px at SVGA.
+  length along X on a `/jpg` or `/bmp` and divide by 12. With the
+  default strip region (below) 19 is also the ceiling: all 27 cells
+  must fit in the strip region. Fine-tune at runtime without
+  re-flashing via `GET /celpx?v=N` (NVS-persisted; `?v=0` restores
+  this default).
 - `STRIP_COL_START` / `STRIP_COL_END`: the columns the strips' radial
-  extent covers (40..460 at 640 columns). Aim so the code band fills
-  this region; the decoder's coverage scan runs over these columns
-  only, so the graduated marks (in their own band to the right) never
+  extent covers (50..580 at 640 columns). The defaults cover the
+  16.13 mm code zone when it fills the 18 mm radial FOV: aim so the
+  strips' left edge sits at/near the FOV's left edge and the code band
+  fills the region. The decoder's coverage scan runs over these
+  columns only, so the graduated marks (in their own band to the
+  right, >= 16.73 mm from the strip's left edge) and the pointer never
   enter the scan. `/debug`'s level stats cover the same columns (all
   rows) -- use them for the exposure check (dark cells well under
-  ~100, white well over ~180).
+  ~100, white well over ~180) and, with `/jpg`, to check the region
+  placement.
 - `CIRCLE_STRIP_FLIP`: set to 1 if the data cells read opposite to
   the painted order along X (window 0 = MSB = the data cell nearest
   the marker, i.e. the strip's left/inner end, by default; check by
@@ -484,10 +494,11 @@ marker, 1-cell gap, 9 Gray cells, 3-cell tail) stacked one per 5-min
 line in a LEFT radial band, the graduated marks (long 5-min at each
 strip's height, short 1-min at the fifths, anchored at the rim) sit in
 a separate band to their RIGHT, and the fixed pointer is a single thin
-horizontal line at mid-height, starting at the rim (the marks'
-anchored right ends) and extending rightward to the FOV edge -- it
-never crosses the code band -- the fine reading is the pointer
-height interpolated between graduated lines. Use it as a print/screen
+horizontal line at mid-height that ends on its left where the
+graduation tics start (at the rim, the marks' anchored right-hand
+ends) and extends rightward across the pointer zone -- it never
+crosses the tic band or the code band -- the fine reading is the
+pointer height interpolated between graduated lines. Use it as a print/screen
 reference for laying out the real circle bands, or as a decode test
 target:
 
@@ -569,6 +580,32 @@ against the reference 27-cell pattern for all codes, all intra-strip
 pitches are verified to exactly 7.4 mm, and a full raster decode (the
 `make_test_image.py` pipeline at 19 px/cell) recovers every one of the
 288 rows with zero failures.
+
+## Printable calibration target
+
+`devtools/make_test_target_svg.py` generates a print-and-slide check
+target in the real instrument geometry: `devtools/ha_test_target.svg`
+(A4 portrait) holds 10 code strips at the exact 7.4 mm pitch, each a
+different code, with the 1-min/5-min graduation marks in their band to
+the right (anchored at the rim) and a thin pointer line P1..P10 at 10
+different heights in the pointer zone. The pointer phases are offset
+a quarter of a 1-min step off the mark heights, so each pointer stays
+a separate line: it ends on its left where the graduation tics start
+(at the rim) and never merges with or crosses a tic.
+
+Usage: print at 100 % scale (verify the 74 mm bar = 10 pitches with a
+ruler), slide the sheet vertically under the camera, and check `/raw`
+(or `/pos`) against the expected table printed below the band and on
+stdout (P1 -> CODE 0 ... P10 -> CODE 287). At the 18 mm radial FOV
+only the code zone fits in view -- the tic/pointer bands lie outside
+(expected); the target still verifies cell size (`CAL_CELL_PX`),
+strip-region placement, Gray order (`CIRCLE_STRIP_FLIP`), and the
+nearest-strip selection across many pointer/strip alignments.
+
+```
+python3 devtools/make_test_target_svg.py                    # default 10 codes
+python3 devtools/make_test_target_svg.py --codes 5 100 200  # custom selection
+```
 
 ## Next steps
 

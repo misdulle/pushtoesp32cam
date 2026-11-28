@@ -106,32 +106,38 @@
   graduated marks (1-min = 2.84 mm long, 5-min = 4.85 mm, anchored at
   the rim) sit in a separate band to their RIGHT (4.93 mm deep). The
   fixed pointer line runs parallel to the marks (horizontal) at a
-  fixed height near mid-FOV, from the rim (the marks' anchored right
-  ends) 4.56 mm to the right -- it never crosses the code band; the
-  decoder reads the strip closest to that height.
+  fixed height near mid-FOV; it ends on its left where the graduation
+  tics start (at the rim, the marks' anchored right ends) and extends
+  4.56 mm to the right across the pointer zone -- it never crosses the
+  tic band or the code band; the decoder reads the strip closest to
+  that height.
 
   CAL_CELL_PX     radial cell pitch in px at 640 columns (VGA-
-                  calibrated; scaled by width/640). Default 13 = the
-                  sketch-scale FOV (25.7 mm radial over 800 px at
-                  SVGA -> 16 px/cell -> 12.8 at 640). Max ~21 at VGA,
-                  ~27 at SVGA (27 cells must fit the strip region).
+                  calibrated; scaled by width/640). Default 19 = the
+                  measured FOV (13.5 mm tangential over 600 px -> 44.4
+                  px/mm -> 18 mm radial over 800 px at SVGA -> 23.4
+                  px/cell -> 18.7 at 640). With the default strip
+                  region this is also the max (27 cells must fit it).
                   Runtime-adjustable without re-flashing via
                   GET /celpx?v=N (NVS-persisted; ?v=0 restores this
                   default).
   STRIP_COL_*     columns covered by the strips' radial extent
-                  (scaled the same way). The coverage scan runs over
-                  these columns only, so the graduated marks (in
-                  their own band) and the pointer (which only exists
-                  right of the marks' rim) never enter it; the
-                  run-height filter additionally rejects any thin
-                  horizontal artifact.
+                  (scaled the same way). Defaults 50..580 cover the
+                  16.13 mm code zone when it fills the 18 mm radial
+                  FOV (aim: strip left edge at/near the FOV left
+                  edge); the coverage scan runs over these columns
+                  only, so the graduated marks (in their own band,
+                  >= 16.73 mm from the strip's left edge) and the
+                  pointer never enter it; the run-height filter
+                  additionally rejects any thin horizontal artifact.
+                  Check placement with /jpg + /debug band stats.
   CIRCLE_STRIP_FLIP  set to 1 if the data cells read opposite to the
                   painted order (window 0 = MSB = the data cell
                   nearest the marker by default).
 */
-#define CAL_CELL_PX 13
-#define STRIP_COL_START 40
-#define STRIP_COL_END 460
+#define CAL_CELL_PX 19
+#define STRIP_COL_START 50
+#define STRIP_COL_END 580
 #ifndef CIRCLE_STRIP_FLIP
 #define CIRCLE_STRIP_FLIP 0
 #endif

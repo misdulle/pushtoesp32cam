@@ -155,9 +155,11 @@ def render(codes, cell, cal_cell_px, noise=0, seed=1):
             hline(ys - MARK_WIDTH // 2,
                   tics_x1 - int(MARK_FRAC_SHORT * band_w), tics_x1)
 
-    # Fixed part: one thin pointer line at mid-height, from the rim
-    # (the marks' anchored right ends) rightward to the FOV edge --
-    # parallel to the marks, and it never crosses the code band.
+    # Fixed part: one thin pointer line at mid-height; it ends on its
+    # left where the graduation tics start (at the rim, the marks'
+    # anchored right ends) and extends rightward across the pointer
+    # zone -- parallel to the marks, never crossing the tic band or
+    # the code band.
     yp = h // 2
     hline(yp - POINTER_WIDTH // 2, tics_x1, w, POINTER_WIDTH)
 
