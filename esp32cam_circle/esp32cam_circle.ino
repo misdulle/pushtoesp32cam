@@ -303,6 +303,14 @@ int findWidestDarkRun(const uint8_t* v, int len, uint8_t thr, int* width_out) {
   run (12-cell marker) with the 11..13-cell guard -> 9 Gray windows ->
   binary code.
 */
+/*
+  Last decode failure reason, for the HTTP error replies (cleared on
+  success). Stage-by-stage so a 503 says exactly what failed:
+  frame grab / strip-colum region / strip-in-view (coverage) / marker
+  run / data windows. push_to.py shows it verbatim.
+*/
+char decodeErr[112];
+
 bool decodeFb(camera_fb_t* fb, int* code_out) {
   int w = fb->width;
   int h = fb->height;
@@ -311,6 +319,8 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
   int cols = cEnd - cStart;
   if (cStart < 0 || cols <= 0 || cEnd > w ||
           fb->len < (size_t)((size_t)h * w)) {
+    snprintf(decodeErr, sizeof(decodeErr),
+             "strip columns %d..%d out of frame %dx%d", cStart, cEnd, w, h);
     esp_camera_fb_return(fb);
     return false;
   }
@@ -360,11 +370,16 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
   int stripY0 = -1, stripY1 = -1;
   long bestDist = -1;
   int rs = -1;
+  /* diagnostics: best coverage seen and tallest run seen (any height) */
+  int maxCov = 0;
+  int maxRunH = 0;
   for (int y = 0; y <= h; y++) {
     bool good = (y < h) && (rowcov[y] >= minCov);
+    if (y < h && rowcov[y] > maxCov) maxCov = rowcov[y];
     if (good && rs < 0) {
       rs = y;
     } else if (!good && rs >= 0) {
+      if (y - rs > maxRunH) maxRunH = y - rs;
       if (y - rs >= minHeight) {
         long dist = (long)(rs + y) / 2 - h / 2;
         if (dist < 0) dist = -dist;
@@ -378,6 +393,17 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
     }
   }
   if (stripY0 < 0) {
+    if (maxCov < minCov) {
+      snprintf(decodeErr, sizeof(decodeErr),
+               "nothing dark enough in strip columns "
+               "(max_cov=%d/%d need=%d thr=%d) - exposure?",
+               maxCov, cols, minCov, thr);
+    } else {
+      snprintf(decodeErr, sizeof(decodeErr),
+               "no strip tall enough (max_run_h=%dpx need>=%dpx cell=%dpx) "
+               "- only thin lines (pointer/marks) in view?",
+               maxRunH, minHeight, cellPx);
+    }
     esp_camera_fb_return(fb);
     return false;
   }
@@ -418,7 +444,17 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
 
   int markerW = 0;
   int markerStart = findWidestDarkRun(prof, profLen, thr, &markerW);
-  if (markerStart < 0 || markerW < 11 * cellPx || markerW > 13 * cellPx) {
+  if (markerStart < 0) {
+    snprintf(decodeErr, sizeof(decodeErr),
+             "no dark run in strip (thr=%d) - all white?", thr);
+    esp_camera_fb_return(fb);
+    return false;
+  }
+  if (markerW < 11 * cellPx || markerW > 13 * cellPx) {
+    snprintf(decodeErr, sizeof(decodeErr),
+             "widest dark run=%dpx, marker should be 11..13x cell=%dpx "
+             "- CAL_CELL_PX? region covers marks?",
+             markerW, cellPx);
     esp_camera_fb_return(fb);
     return false;
   }
@@ -430,6 +466,9 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
     int y0 = bandStart + (int)(i * pitch + 0.5f);
     int y1 = bandStart + (int)((i + 1) * pitch + 0.5f);
     if (y0 < 0 || y1 <= y0 || y1 > profLen) {
+      snprintf(decodeErr, sizeof(decodeErr),
+               "data cells run past strip end (bit %d ends %d, strip %dpx) "
+               "- pitch/calibration?", i, y1, profLen);
       esp_camera_fb_return(fb);
       return false;
     }
@@ -447,6 +486,7 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
 
   esp_camera_fb_return(fb);
   *code_out = (int)grayToBinary(gray);
+  decodeErr[0] = 0;
   return true;
 }
 
@@ -456,7 +496,9 @@ bool decodeCircle(int* code_out) {
   fb = esp_camera_fb_get();
   lastGetMs = millis() - t0;
   if (!fb) {
-    VLOG("[decode] fb_get FAILED after %lu ms\n", lastGetMs);
+    snprintf(decodeErr, sizeof(decodeErr), "frame grab failed after %lu ms",
+             lastGetMs);
+    VLOG("[decode] %s\n", decodeErr);
     return false;
   }
   /* decodeFb releases the buffer itself on every path */
@@ -503,7 +545,8 @@ void handlePos() {
   }
   if (!decodeCircle(&code)) {
     posFailCount++;
-    reply(503, "ERROR=decode failed\n");
+    reply(503, String("ERROR=") +
+          (decodeErr[0] ? decodeErr : "decode failed") + "\n");
     return;
   }
   float value = angleFromCode(code);
@@ -532,7 +575,8 @@ void handleRaw() {
   }
   if (!decodeCircle(&code)) {
     posFailCount++;
-    reply(503, "ERROR=decode failed\n");
+    reply(503, String("ERROR=") +
+          (decodeErr[0] ? decodeErr : "decode failed") + "\n");
     return;
   }
   reply(200, String(code) + "\n");

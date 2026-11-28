@@ -197,9 +197,34 @@ payload with `/jpg?q=50` while debugging.
 Endpoints:
 
 - `GET /pos` -> `AXIS=HA|DEC`, `CODE=<decoded index>`, `VALUE=<HA hours | DEC degrees>`
-  (HTTP 503 with `ERROR=...` when no strip is in view: cut marker,
-  out-of-range code, lost focus, camera not ready).
+  (HTTP 503 with `ERROR=<stage-specific reason>` on failure - see
+  below).
 - `GET /raw` -> just the decoded index, for calibration.
+
+The 503 `ERROR=` reason names the failed pipeline stage, with the
+numbers that matter for fixing it:
+
+- `frame grab failed after N ms` - sensor/driver level.
+- `strip columns X..Y out of frame WxH` - `STRIP_COL_*` too wide for
+  the frame.
+- `nothing dark enough in strip columns (max_cov=a/b need=c thr=d) -
+  exposure?` - no row of the scan region is dark enough to be a strip:
+  underexposed, wrong region, or the view is empty. The pointer line
+  and marks CANNOT trigger this (they live outside the strip columns).
+- `no strip tall enough (max_run_h=a need>=b cell=c) - only thin lines
+  (pointer/marks) in view?` - dark rows exist but none is a full code
+  strip (0.7 cells tall): the pointer or a graduation line is the only
+  thing crossing the strip columns.
+- `no dark run in strip (thr=d) - all white?` - a strip was located but
+  its radial profile has no dark run at the threshold.
+- `widest dark run=Npx, marker should be 11..13x cell=Mpx -
+  CAL_CELL_PX? region covers marks?` - calibration mismatch (the found
+  run is not the 12-cell marker).
+- `data cells run past strip end (bit i ends x, strip Wpx) -
+  pitch/calibration?` - the 9 windows extend beyond the scanned strip:
+  wrong cell pitch or the strip is cropped in the view.
+- `code out of range N` - decoded index outside 0..287 (HA) / 0..359
+  (DEC): corrupted pattern or the view spans a strip joint.
 - `GET /debug` -> diagnostics: camera init result/error code, init
   tries, detected sensor (expect 0x3660 = OV3660, 0x2640 = OV2640),
   PSRAM size/free, free heap, grabbed frame size, WiFi IP/RSSI/status,
