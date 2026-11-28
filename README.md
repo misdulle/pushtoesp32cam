@@ -587,10 +587,11 @@ pitches are verified to exactly 7.4 mm, and a full raster decode (the
 target in the real instrument geometry: `devtools/ha_test_target.svg`
 (A4 portrait) holds 10 well-separated fields in a 2 x 5 grid, EACH
 MEANT TO BE SHOT INDIVIDUALLY. Each field is a drawn rectangle
-representing the FULL CAMERA FOV (default 26.21 x 13.5 mm -- full
-radial anatomy x the measured tangential FOV; retune with
-`--fov-w/--fov-h` to your camera's actual view): place the paper under
-the camera so the printed frame coincides with the camera view.
+representing the FULL CAMERA FOV: default 26.21 x 19.66 mm -- the full
+radial anatomy at a true 4:3 aspect, matching the 800x600 (SVGA) frame
+(retune with `--fov-w/--fov-h` to your camera's actual view): place
+the paper under the camera so the printed frame coincides with the
+camera view.
 
 Inside each frame the scene is simulated as the camera sees it:
 
@@ -598,12 +599,12 @@ Inside each frame the scene is simulated as the camera sees it:
   fixed, roughly at half FOV height), running from the rim (where the
   tics' anchored right-hand ends are) across the pointer zone only;
 - code strips as horizontal bands at the exact 7.4 mm pitch, code zone
-  starting at the frame's left edge (the aim position); with the
-  ~13.5 mm tangential FOV spanning ~1.8 pitches, POTENTIALLY 2 CODES
-  ARE VISIBLE: the nearest strip at a per-field sweep phase
-  (-3.33 .. +3.33 mm, odd quarter-1-min-step offsets, never coinciding
-  with a mark) plus the neighbouring strips (codes +/-1) drawn and
-  CLIPPED at the frame edge exactly as the real view would cut them;
+  starting at the frame's left edge (the aim position); the 4:3 FOV
+  spans ~2.7 pitches, so 2-3 CODES ARE VISIBLE: the nearest strip at a
+  per-field sweep phase (-3.33 .. +3.33 mm, odd quarter-1-min-step
+  offsets, never coinciding with a mark) plus the neighbouring strips
+  (codes +/-1) drawn and CLIPPED at the frame edge exactly as the real
+  view would cut them;
 - the 1-min/5-min marks in their band to the right, anchored at the
   rim.
 
@@ -611,10 +612,17 @@ The expected reading is the strip NEAREST the pointer: printed below
 each frame (F1: CODE=0 ... F10: CODE=287, with the pointer offset and
 which neighbour codes are also in view -- those must NOT be returned).
 Captions and labels stay outside the frames. Print at 100 % scale
-(verify the 74 mm bar = 10 pitches with a ruler). At an 18 mm radial
-FOV only the code zone fits in view -- regenerate with `--fov-w 18`
-for that case (the rim/pointer then lie outside the frame by
-construction).
+(verify the 74 mm bar = 10 pitches with a ruler).
+
+Matching the frame to the camera distance: at the full-anatomy 4:3
+frame the tangential FOV is ~19.7 mm (camera ~45 % farther from the
+circle than at the 13.5 mm measurement) and the cell is ~12.9 px at
+640 columns, i.e. `CAL_CELL_PX` ~13 (set live with `/celpx?v=13`) with
+`STRIP_COL_*` covering ~35..395. At the current close position
+(13.5 mm tangential, 18 mm radial) only the code zone fits in view --
+regenerate with `--fov-w 18 --fov-h 13.5` for that case (the
+rim/pointer then lie outside the frame by construction) and keep
+`CAL_CELL_PX` 19.
 
 ```
 python3 devtools/make_test_target_svg.py                    # default 10 fields

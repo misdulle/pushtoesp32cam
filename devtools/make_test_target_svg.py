@@ -20,13 +20,13 @@ it:
   position: strip left edge at/near the FOV left edge);
 - the 1-min/5-min graduation marks in their band to the right of the
   codes, anchored at the rim;
-- because the tangential FOV (~13.5 mm) spans about 1.8 pitches,
-  POTENTIALLY 2 CODES ARE VISIBLE: each field places the nearest strip
-  at a different sweep phase (odd multiples of a quarter 1-min step,
-  0.37 mm, off the mark heights) around the pointer, with the
-  neighbouring strips (codes +/-1) drawn where they enter the frame -
-  everything is clipped to the FOV frame, so partial strips at the
-  frame edge look exactly like the real view.
+- the 4:3 frame spans ~2.7 pitches, so POTENTIALLY 2-3 CODES ARE
+  VISIBLE: each field places the nearest strip at a different sweep
+  phase (odd multiples of a quarter 1-min step, 0.37 mm, off the mark
+  heights) around the pointer, with the neighbouring strips (codes
+  +/-1) drawn where they enter the frame - everything is clipped to
+  the FOV frame, so partial strips at the frame edge look exactly like
+  the real view.
 
 The expected /raw (or /pos) reading for each field is the strip
 NEAREST the pointer (mid-height) - its code; a neighbouring code may
@@ -66,7 +66,7 @@ RIM_MM = CODE_ZONE_MM + GAP_TO_TICS_MM + TIC_ZONE_MM            # from strip lef
 TOTAL_W_MM = RIM_MM + POINTER_ZONE_MM                           # 26.21
 
 DEFAULT_FOV_W = TOTAL_W_MM    # radial FOV: full anatomy incl. pointer zone
-DEFAULT_FOV_H = 13.5          # tangential FOV: user's measurement
+DEFAULT_FOV_H = TOTAL_W_MM * 3.0 / 4.0   # 19.66 mm: 4:3 like the 800x600 frame
 
 # 10 varied codes: marker-only, sparse, dense, alternating, extremes
 DEFAULT_CODES = [0, 43, 85, 127, 150, 170, 200, 213, 255, 287]
@@ -82,7 +82,7 @@ POINTER_OFFSETS = [-3.33, -2.59, -1.85, -1.11, -0.37,
 
 # Field grid: 2 columns x 5 rows; frames and captions well separated.
 COL_X0 = [45.0, 110.0]    # FOV frame left edge per column
-ROW_TY = [38.0, 66.0, 94.0, 122.0, 150.0]   # FOV frame top edge per row
+ROW_TY = [36.0, 64.0, 92.0, 120.0, 148.0]   # FOV frame top edge per row
 
 
 def clip(x, y, w, h, fx0, fy0, fx1, fy1):
@@ -213,8 +213,9 @@ def main():
                     help='radial FOV width in mm (default: full anatomy '
                     '%.2f)' % DEFAULT_FOV_W)
     ap.add_argument('--fov-h', type=float, default=DEFAULT_FOV_H,
-                    help='tangential FOV height in mm (default: measured '
-                    '%.1f)' % DEFAULT_FOV_H)
+                    help='tangential FOV height in mm (default: %.2f = '
+                    '4:3 of --fov-w, matching the 800x600 frame)'
+                    % DEFAULT_FOV_H)
     ap.add_argument('--wrap', type=int, default=288,
                     help='codes per turn for neighbour codes (288 HA, '
                     '360 DEC)')
