@@ -148,6 +148,14 @@ lines show exactly where time goes:
   request with its duration and client address. The Arduino WebServer
   is single-threaded: one slow request (e.g. a browser tab stuck on
   `/bmp`) queues every other client behind it.
+- `[/jpg] ... send=N ms tcp_retrans=M` - the send phase stalls = TCP
+  retransmissions; `tcp_retrans` counts segments lwip had to resend
+  during THIS request (one lost segment costs a multi-second timeout
+  because lwip's send buffer is only 5744 bytes).
+- `[/fill] ... kB/s tcp_retrans=` - pure-radio throughput test with the
+  camera out of the path (`time curl -o /dev/null
+  http://<ip>/fill?n=300000`); separates a bad link from everything
+  else.
 - `[loop] STALL: N ms since previous iteration` - the WebServer was
   blocked N ms; correlate with the `[req]` line just above it.
 - `[decode] get=.. decode=.. ok=.. code=..` - per-`/pos` sensor grab
@@ -160,7 +168,20 @@ lines show exactly where time goes:
   totals; a missing beat means the loop is starved.
 - `/debug` additionally reports `pos_count/pos_fail`,
   `last_get_ms/last_decode_ms`, `wifi_status/wifi_disc`,
-  `loop_stalls/loop_max_gap_ms` and the `/jpg` phase breakdown.
+  `loop_stalls/loop_max_gap_ms`, the `/jpg` phase breakdown, and the
+  lwip error counters `tcp_xmit` (retransmitted segments since boot -
+  growing fast = the WiFi link drops frames), `tcp_err`, `link_drop`,
+  `ip_drop`, `mem_err`.
+
+Diagnosing a slow/unresponsive device (the send-stall signature):
+`conv=` small but `send=` large in `[/jpg]`, or growing `tcp_xmit`, or
+idle ping loss > a few %, all point at the WiFi radio path, not the
+sketch. Check in order: power supply (the camera's current spikes sag
+weak 3.3 V rails and the WiFi PA underperforms - use a solid 5 V/2 A
+source and a short good USB cable), distance/obstacles to the AP,
+interference (2.4 GHz congestion, USB3 ports near the antenna), and
+compare `/fill` throughput to `/jpg` send times. Lower the `/jpg`
+payload with `/jpg?q=50` while debugging.
 
 Endpoints:
 
@@ -175,7 +196,8 @@ Endpoints:
   levels over the calibrated strip columns (exposure check: dark
   cells well under ~100, white well over ~180).
 - `GET /jpg` -> the current grayscale frame converted with
-  `frame2jpg()` (~15-60 kB, ~0.3 s) - the fast way to aim and focus;
+  `frame2jpg()` (~15-60 kB, ~0.3 s; optional `/jpg?q=30..95` quality,
+  default 85) - the fast way to aim and focus;
   the sensor stays in grayscale, so `/pos` is unaffected.
 - `GET /bmp` -> the current frame as a full-resolution grayscale BMP
   (~301 kB at VGA, slower to transfer) - pixel-exact inspection.

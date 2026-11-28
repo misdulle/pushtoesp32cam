@@ -35,6 +35,12 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <stdarg.h>
+/*
+  lwip statistics: tcp.xmit counts retransmitted segments. Multi-second
+  /jpg send stalls with a single 'send=' phase = TCP retransmission
+  timeouts on the WiFi link; this counter proves it per request.
+*/
+#include "lwip/stats.h"
 
 #define AXIS_HA  0
 #define AXIS_DEC 1
@@ -630,6 +636,19 @@ void handleDebug() {
          String(wifiDisc) + "\n";
   msg += "loop_stalls=" + String(loopStalls) + " loop_max_gap_ms=" +
          String(maxLoopGapMs) + "\n";
+#if LWIP_STATS && TCP_STATS
+  /*
+    tcp_xmit = retransmitted TCP segments since boot. Growing fast =
+    the WiFi link is dropping frames (interference / weak supply);
+    every lost segment can stall a TCP send for seconds.
+  */
+  const struct stats_glob* st = stats_get();
+  msg += "tcp_xmit=" + String((unsigned long)st->tcp.xmit) +
+         " tcp_err=" + String((unsigned long)st->tcp.err) +
+         " link_drop=" + String((unsigned long)st->link.drop) +
+         " ip_drop=" + String((unsigned long)st->ip.drop) +
+         " mem_err=" + String((unsigned long)st->mem.err) + "\n";
+#endif
   if (camReady) {
     sensor_t* s = esp_camera_sensor_get();
     if (s) {
@@ -830,6 +849,10 @@ void handleFill() {
   server.setContentLength((size_t)n);
   server.send(200, "application/octet-stream", "");
   server.client().setNoDelay(true);
+#if LWIP_STATS && TCP_STATS
+  u32_t xmit0 = stats_get()->tcp.xmit;
+#endif
+  unsigned long t0 = millis();
   size_t left = (size_t)n;
   while (left > 0) {
     size_t want = left < sizeof(zeros) ? left : sizeof(zeros);
@@ -837,8 +860,16 @@ void handleFill() {
     if (got == 0) break;            /* client gone */
     left -= got;
   }
-  Serial.printf("[/fill] %lu of %ld bytes sent\n",
-                (unsigned long)((unsigned long)n - left), n);
+  unsigned long ms = millis() - t0;
+  unsigned long sent = (unsigned long)n - left;
+#if LWIP_STATS && TCP_STATS
+  Serial.printf("[/fill] %lu of %ld bytes in %lu ms (%lu kB/s) "
+                "tcp_retrans=%u\n", sent, n, ms,
+                ms > 0 ? sent / ms : sent, (unsigned)(stats_get()->tcp.xmit - xmit0));
+#else
+  Serial.printf("[/fill] %lu of %ld bytes in %lu ms (%lu kB/s)\n",
+                sent, n, ms, ms > 0 ? sent / ms : sent);
+#endif
 }
 
 /*
@@ -846,6 +877,8 @@ void handleFill() {
   push; the frame2jpg() conversion (esp32-camera built-in) shrinks it 10-20x
   for aiming and focusing, with no pixformat switching -- /pos keeps decoding
   the same grayscale frames as always.
+  Optional quality: /jpg?q=30..95 (default 85). Lower q = smaller payload
+  = fewer TCP segments exposed to WiFi retransmission stalls.
 */
 void handleJpg() {
   if (!camReady) {
@@ -860,16 +893,25 @@ void handleJpg() {
     reply(503, "ERROR=grab failed\n");
     return;
   }
+  int q = 85;
+  if (server.hasArg("q")) {
+    q = server.arg("q").toInt();
+    if (q < 30) q = 30;
+    if (q > 95) q = 95;
+  }
   unsigned long tConv = millis();
   uint8_t* jpg = NULL;
   size_t jlen = 0;
-  bool ok = frame2jpg(d, 85, &jpg, &jlen);
+  bool ok = frame2jpg(d, q, &jpg, &jlen);
   jpgConvMs = millis() - tConv;
   esp_camera_fb_return(d);
   if (!ok || !jpg) {
     reply(503, "ERROR=jpeg conversion failed\n");
     return;
   }
+#if LWIP_STATS && TCP_STATS
+  u32_t xmit0 = stats_get()->tcp.xmit;
+#endif
   unsigned long tSend = millis();
   server.setContentLength(jlen);
   server.send(200, "image/jpeg", "");
@@ -877,12 +919,21 @@ void handleJpg() {
   server.client().write(jpg, jlen);
   free(jpg);
   jpgSendMs = millis() - tSend;
+#if LWIP_STATS && TCP_STATS
+  u32_t retx = stats_get()->tcp.xmit - xmit0;
+#endif
   jpgLen = jlen;
   jpgMs = millis() - tGrab;
   jpgCount++;
-  Serial.printf("[/jpg] %u bytes: grab=%lu ms conv=%lu ms send=%lu ms "
-                "total=%lu ms\n", (unsigned)jpgLen, jpgGrabMs, jpgConvMs,
-                jpgSendMs, jpgMs);
+#if LWIP_STATS && TCP_STATS
+  Serial.printf("[/jpg] %u bytes q=%d: grab=%lu ms conv=%lu ms send=%lu ms "
+                "total=%lu ms tcp_retrans=%u\n", (unsigned)jpgLen, q,
+                jpgGrabMs, jpgConvMs, jpgSendMs, jpgMs, (unsigned)retx);
+#else
+  Serial.printf("[/jpg] %u bytes q=%d: grab=%lu ms conv=%lu ms send=%lu ms "
+                "total=%lu ms\n", (unsigned)jpgLen, q,
+                jpgGrabMs, jpgConvMs, jpgSendMs, jpgMs);
+#endif
 }
 
 /* Current frame as an 8-bit grayscale BMP, viewable in a browser. */
