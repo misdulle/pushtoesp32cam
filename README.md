@@ -140,6 +140,17 @@ arduino-cli monitor -p /dev/ttyUSB2 -c baudrate=115200,dtr=off,rts=off
 can reset the board mid-boot, truncating the ROM output (a plain
 monitor looks like the sketch dies after `boot:0x13`).
 
+Power and serial wiring (AI-Thinker): the on-board micro-USB port is
+POWER-ONLY (5 V + GND, no data). Power the board from ONE source - a
+solid external 5 V/2 A supply on the 5V pin or a charger on the
+micro-USB port - and wire the USB-serial adapter for the console with
+its VCC LEFT DISCONNECTED: only GND (mandatory common ground),
+adapter TXD -> U0R (GPIO3) and RXD -> U0T (GPIO1). Never tie two 5 V
+sources to the same rail; the board has no auto-reset circuit, so
+DTR/RTS stay unwired. A weak supply (sagging below ~4.5 V at the 5V
+pin while the camera streams and WiFi transmits) is the #1 cause of
+WiFi retransmission stalls on these boards.
+
 Verbose serial diagnostics (compile-time `VERBOSE_SERIAL=1`, default
 on): every log line carries a `[ uptime ]` timestamp, so gaps between
 lines show exactly where time goes:
