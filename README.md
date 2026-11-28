@@ -140,6 +140,28 @@ arduino-cli monitor -p /dev/ttyUSB2 -c baudrate=115200,dtr=off,rts=off
 can reset the board mid-boot, truncating the ROM output (a plain
 monitor looks like the sketch dies after `boot:0x13`).
 
+Verbose serial diagnostics (compile-time `VERBOSE_SERIAL=1`, default
+on): every log line carries a `[ uptime ]` timestamp, so gaps between
+lines show exactly where time goes:
+
+- `[req] GET /pos from 192.168.x.x` / `[req] /pos done in N ms` - every
+  request with its duration and client address. The Arduino WebServer
+  is single-threaded: one slow request (e.g. a browser tab stuck on
+  `/bmp`) queues every other client behind it.
+- `[loop] STALL: N ms since previous iteration` - the WebServer was
+  blocked N ms; correlate with the `[req]` line just above it.
+- `[decode] get=.. decode=.. ok=.. code=..` - per-`/pos` sensor grab
+  and decode times; `fb_get FAILED` flags a sensor/driver problem.
+- `[/jpg] grab=.. conv=.. send=.. total=..` - `frame2jpg()` time alone
+  is the `conv=` figure (measured 10.5 s once on hardware).
+- `[wifi] STA DISCONNECTED reason=N` - link loss with reason code;
+  the first thing to check when pings go missing.
+- `[beat]` every 10 s - heap, PSRAM free, RSSI, WiFi status, counter
+  totals; a missing beat means the loop is starved.
+- `/debug` additionally reports `pos_count/pos_fail`,
+  `last_get_ms/last_decode_ms`, `wifi_status/wifi_disc`,
+  `loop_stalls/loop_max_gap_ms` and the `/jpg` phase breakdown.
+
 Endpoints:
 
 - `GET /pos` -> `AXIS=HA|DEC`, `CODE=<decoded index>`, `VALUE=<HA hours | DEC degrees>`
@@ -148,9 +170,10 @@ Endpoints:
 - `GET /raw` -> just the decoded index, for calibration.
 - `GET /debug` -> diagnostics: camera init result/error code, init
   tries, detected sensor (expect 0x3660 = OV3660, 0x2640 = OV2640),
-  PSRAM size/free, free heap, grabbed frame size, WiFi IP/RSSI, and
-  min/max/mean levels over the calibrated strip rows (exposure
-  check: dark cells well under ~100, white well over ~180).
+  PSRAM size/free, free heap, grabbed frame size, WiFi IP/RSSI/status,
+  decode counters and timings, loop-stall counters, and min/max/mean
+  levels over the calibrated strip columns (exposure check: dark
+  cells well under ~100, white well over ~180).
 - `GET /jpg` -> the current grayscale frame converted with
   `frame2jpg()` (~15-60 kB, ~0.3 s) - the fast way to aim and focus;
   the sensor stays in grayscale, so `/pos` is unaffected.

@@ -34,6 +34,7 @@
 #include "esp_camera.h"
 #include <WiFi.h>
 #include <WebServer.h>
+#include <stdarg.h>
 
 #define AXIS_HA  0
 #define AXIS_DEC 1
@@ -150,6 +151,17 @@ unsigned long bmpTotalMs = 0;
 unsigned long bmpCount = 0;
 size_t jpgLen = 0;
 unsigned long jpgMs = 0;
+unsigned long jpgGrabMs = 0;
+unsigned long jpgConvMs = 0;
+unsigned long jpgSendMs = 0;
+unsigned long jpgCount = 0;
+unsigned long posCount = 0;
+unsigned long posFailCount = 0;
+unsigned long lastGetMs = 0;
+unsigned long lastDecodeMs = 0;
+unsigned long wifiDisc = 0;
+unsigned long loopStalls = 0;
+unsigned long maxLoopGapMs = 0;
 
 /*
   Bench heartbeat: blinks the on-board (flash) LED without blocking.
@@ -158,6 +170,50 @@ unsigned long jpgMs = 0;
 */
 #define HEARTBEAT_LED_MS 0
 #define HEARTBEAT_LED_PIN 4
+
+/*
+  Verbose serial logging. Every log line carries a [ uptime ] timestamp,
+  so a stalled phase is visible by the gap between consecutive lines.
+  Watch with the fixed monitor: dtr=off,rts=off (see README).
+
+  What to look for when the device feels unresponsive:
+   - "loop stall: N ms"     the single-threaded WebServer was blocked N ms
+                            (a handler doing a slow grab/encode/send); every
+                            other HTTP client queues behind it, and pings
+                            can be delayed the same way. The [req] lines
+                            before it show WHICH request did it and from
+                            what address (rogue browser tab stuck on /bmp
+                            or /jpg serializes everything).
+   - "wifi DISCONNECTED"    link loss (reason code) - would explain
+                            packet loss directly.
+   - "beat" lines every 10 s  a MISSING beat means the whole loop is
+                            starved; the heap/psram/rssi fields track
+                            fragmentation and link quality.
+   - "[decode] fb_get FAILED" / slow get= - sensor or driver problem.
+   - "[jpg] conv=..."       frame2jpg time alone (measured 10.5 s once on
+                            hardware - this line proves/disproves it).
+*/
+#ifndef VERBOSE_SERIAL
+#define VERBOSE_SERIAL 1
+#endif
+/* Periodic heartbeat log line; 0 disables. */
+#ifndef HEARTBEAT_LOG_MS
+#define HEARTBEAT_LOG_MS 10000
+#endif
+
+#if VERBOSE_SERIAL
+void logts(const char* fmt, ...) {
+  unsigned long ms = millis();
+  Serial.printf("[%6lu.%03lu] ", ms / 1000UL, ms % 1000UL);
+  va_list ap;
+  va_start(ap, fmt);
+  Serial.vprintf(fmt, ap);
+  va_end(ap);
+}
+#define VLOG(...) logts(__VA_ARGS__)
+#else
+#define VLOG(...) do {} while (0)
+#endif
 
 float angleFromCode(int n) {
   if (CIRCLE_AXIS == AXIS_HA) {
@@ -384,11 +440,34 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
 
 bool decodeCircle(int* code_out) {
   if (!camReady) return false;
+  unsigned long t0 = millis();
   fb = esp_camera_fb_get();
-  if (!fb) return false;
+  lastGetMs = millis() - t0;
+  if (!fb) {
+    VLOG("[decode] fb_get FAILED after %lu ms\n", lastGetMs);
+    return false;
+  }
   /* decodeFb releases the buffer itself on every path */
-  return decodeFb(fb, code_out);
+  unsigned long t1 = millis();
+  bool ok = decodeFb(fb, code_out);
+  lastDecodeMs = millis() - t1;
+  VLOG("[decode] get=%lu ms decode=%lu ms ok=%d code=%d\n",
+       lastGetMs, lastDecodeMs, (int)ok, ok ? *code_out : -1);
+  return ok;
 }
+
+/*
+  Wrap a route so every request is logged with its duration and the
+  client's address (the Arduino WebServer serves ONE client at a time -
+  a single slow or wedged request serializes everything else).
+*/
+#define ROUTE(path, fn) server.on(path, HTTP_GET, []() { \
+    unsigned long t0 = millis(); \
+    VLOG("[req] GET %s from %s\n", path, \
+         server.client().remoteIP().toString().c_str()); \
+    fn(); \
+    VLOG("[req] %s done in %lu ms\n", path, millis() - t0); \
+  })
 
 /*
   Text response helper: mirrors every response on Serial, so the same
@@ -402,13 +481,16 @@ void reply(int code, String msg) {
 }
 
 void handlePos() {
+  posCount++;
   int code = -1;
   if (!camReady) {
+    posFailCount++;
     reply(503, "ERROR=camera not ready err=0x" +
           String((unsigned)camErr, HEX) + "\n");
     return;
   }
   if (!decodeCircle(&code)) {
+    posFailCount++;
     reply(503, "ERROR=decode failed\n");
     return;
   }
@@ -428,13 +510,16 @@ void handlePos() {
 }
 
 void handleRaw() {
+  posCount++;
   int code = -1;
   if (!camReady) {
+    posFailCount++;
     reply(503, "ERROR=camera not ready err=0x" +
           String((unsigned)camErr, HEX) + "\n");
     return;
   }
   if (!decodeCircle(&code)) {
+    posFailCount++;
     reply(503, "ERROR=decode failed\n");
     return;
   }
@@ -477,10 +562,15 @@ esp_err_t cameraInit() {
   config.grab_mode = CAMERA_GRAB_LATEST;
 
   if (camReady) {
+    unsigned long tDeinit = millis();
     esp_camera_deinit();
     camReady = false;
+    VLOG("[camera] deinit done in %lu ms\n", millis() - tDeinit);
   }
+  unsigned long tInit = millis();
   esp_err_t err = esp_camera_init(&config);
+  VLOG("[camera] init %s in %lu ms (try %lu)\n",
+       err == ESP_OK ? "OK" : "FAILED", millis() - tInit, camInitCount + 1);
   camErr = err;
   camReady = (err == ESP_OK);
   camInitCount++;
@@ -501,11 +591,14 @@ esp_err_t cameraInit() {
   }
   if (!camReady) {
     Serial.printf("camera init failed 0x%x (try %lu)\n", err, camInitCount);
+  } else {
+    VLOG("[camera] sensor configured: fixed exposure, gain 0\n");
   }
   return err;
 }
 
 void handleDebug() {
+  unsigned long tDbg = millis();
   String msg;
   msg += "AXIS=";
   msg += (CIRCLE_AXIS == AXIS_HA) ? "HA" : "DEC";
@@ -524,8 +617,19 @@ void handleDebug() {
            " total_ms=" + String(bmpTotalMs) + "\n";
   }
   if (jpgLen) {
-    msg += "jpg_len=" + String(jpgLen) + " jpg_ms=" + String(jpgMs) + "\n";
+    msg += "jpg_len=" + String(jpgLen) + " jpg_grab_ms=" +
+           String(jpgGrabMs) + " jpg_conv_ms=" + String(jpgConvMs) +
+           " jpg_send_ms=" + String(jpgSendMs) + " jpg_ms=" +
+           String(jpgMs) + "\n";
   }
+  msg += "pos_count=" + String(posCount) + " pos_fail=" +
+         String(posFailCount) + "\n";
+  msg += "last_get_ms=" + String(lastGetMs) + " last_decode_ms=" +
+         String(lastDecodeMs) + "\n";
+  msg += "wifi_status=" + String(WiFi.status()) + " wifi_disc=" +
+         String(wifiDisc) + "\n";
+  msg += "loop_stalls=" + String(loopStalls) + " loop_max_gap_ms=" +
+         String(maxLoopGapMs) + "\n";
   if (camReady) {
     sensor_t* s = esp_camera_sensor_get();
     if (s) {
@@ -538,6 +642,7 @@ void handleDebug() {
     }
     camera_fb_t* d = esp_camera_fb_get();
     if (d) {
+      msg += "dbg_grab_ms=" + String(millis() - tDbg) + "\n";
       msg += "frame=" + String(d->width) + "x" + String(d->height) +
              " len=" + String(d->len) + "\n";
       /* Level statistics over the calibrated strip columns. */
@@ -569,6 +674,7 @@ void handleDebug() {
     }
   }
   reply(200, msg);
+  VLOG("[/debug] replied (%u bytes)\n", (unsigned)msg.length());
 }
 
 void handleReinit() {
@@ -747,28 +853,36 @@ void handleJpg() {
           String((unsigned)camErr, HEX) + "\n");
     return;
   }
+  unsigned long tGrab = millis();
   camera_fb_t* d = esp_camera_fb_get();
+  jpgGrabMs = millis() - tGrab;
   if (!d) {
     reply(503, "ERROR=grab failed\n");
     return;
   }
-  unsigned long t0 = millis();
+  unsigned long tConv = millis();
   uint8_t* jpg = NULL;
   size_t jlen = 0;
   bool ok = frame2jpg(d, 85, &jpg, &jlen);
+  jpgConvMs = millis() - tConv;
   esp_camera_fb_return(d);
   if (!ok || !jpg) {
     reply(503, "ERROR=jpeg conversion failed\n");
     return;
   }
+  unsigned long tSend = millis();
   server.setContentLength(jlen);
   server.send(200, "image/jpeg", "");
   server.client().setNoDelay(true);
   server.client().write(jpg, jlen);
   free(jpg);
+  jpgSendMs = millis() - tSend;
   jpgLen = jlen;
-  jpgMs = millis() - t0;
-  Serial.printf("[/jpg] %u bytes in %lu ms\n", (unsigned)jpgLen, jpgMs);
+  jpgMs = millis() - tGrab;
+  jpgCount++;
+  Serial.printf("[/jpg] %u bytes: grab=%lu ms conv=%lu ms send=%lu ms "
+                "total=%lu ms\n", (unsigned)jpgLen, jpgGrabMs, jpgConvMs,
+                jpgSendMs, jpgMs);
 }
 
 /* Current frame as an 8-bit grayscale BMP, viewable in a browser. */
@@ -867,6 +981,25 @@ void handleBmp() {
 
 void setup() {
   Serial.begin(115200);
+  VLOG("=== esp32cam_circle boot: axis=%s verbose-serial=%d ===\n",
+       (CIRCLE_AXIS == AXIS_HA) ? "HA" : "DEC", VERBOSE_SERIAL);
+
+  /*
+    WiFi event logging: disconnects with reason code are the first thing
+    to check when pings go missing.
+  */
+  WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
+    if (event == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
+      VLOG("[wifi] STA connected\n");
+    } else if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+      wifiDisc++;
+      VLOG("[wifi] STA DISCONNECTED reason=%d\n",
+           info.wifi_sta_disconnected.reason);
+    } else if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
+      VLOG("[wifi] GOT_IP %s rssi=%d\n",
+           WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    }
+  });
 
   WiFi.mode(WIFI_STA);
   /*
@@ -889,29 +1022,70 @@ void setup() {
     }
   }
   WiFi.begin(WIFI_SSID, WIFI_PASS);
+  VLOG("[wifi] begin: ssid=%s\n", WIFI_SSID);
   Serial.print("connecting");
+  unsigned long tConn = millis();
   while (WiFi.status() != WL_CONNECTED) {
     delay(250);
     Serial.print(".");
+    if ((millis() - tConn) % 10000UL < 250) {
+      VLOG("[wifi] still connecting after %lu s (status=%d)\n",
+           (millis() - tConn) / 1000, WiFi.status());
+    }
   }
   Serial.printf("\nIP: %s\n", WiFi.localIP().toString().c_str());
+  VLOG("[wifi] connected in %lu s, rssi=%d dBm, channel=%d\n",
+       (millis() - tConn) / 1000, WiFi.RSSI(), WiFi.channel());
 
-  server.on("/pos", HTTP_GET, handlePos);
-  server.on("/raw", HTTP_GET, handleRaw);
-  server.on("/debug", HTTP_GET, handleDebug);
-  server.on("/bmp", HTTP_GET, handleBmp);
-  server.on("/jpg", HTTP_GET, handleJpg);
-  server.on("/bench", HTTP_GET, handleBench);
-  server.on("/fill", HTTP_GET, handleFill);
-  server.on("/init", HTTP_GET, handleReinit);
+  ROUTE("/pos", handlePos);
+  ROUTE("/raw", handleRaw);
+  ROUTE("/debug", handleDebug);
+  ROUTE("/bmp", handleBmp);
+  ROUTE("/jpg", handleJpg);
+  ROUTE("/bench", handleBench);
+  ROUTE("/fill", handleFill);
+  ROUTE("/init", handleReinit);
   server.begin();
-  Serial.println("web server up, initializing camera");
+  VLOG("[http] web server up on port 80, initializing camera\n");
 
   cameraInit();
+  VLOG("=== setup done, entering loop ===\n");
 }
 
 void loop() {
+  /*
+    Stall detector: any blocking operation (slow handler, wedged client,
+    starved task) shows up as a long gap between loop() iterations. The
+    Arduino WebServer is single-threaded: while a handler runs, pings
+    still work (lwip runs in its own task) but every OTHER http request
+    queues behind it.
+  */
+  static unsigned long lastIter = 0;
+  unsigned long now = millis();
+  if (lastIter != 0) {
+    unsigned long gap = now - lastIter;
+    if (gap > 250) {
+      loopStalls++;
+      if (gap > maxLoopGapMs) maxLoopGapMs = gap;
+      VLOG("[loop] STALL: %lu ms since previous iteration\n", gap);
+    }
+  }
+  lastIter = now;
+
   server.handleClient();
+
+#if HEARTBEAT_LOG_MS > 0
+  static unsigned long lastBeat = 0;
+  if (now - lastBeat >= HEARTBEAT_LOG_MS) {
+    lastBeat = now;
+    VLOG("[beat] up=%lus heap=%u psram_free=%u rssi=%ddBm wifi=%d "
+         "disc=%lu stalls=%lu max_gap=%lums pos=%lu/%lu jpg=%lu\n",
+         millis() / 1000, (unsigned)ESP.getFreeHeap(),
+         (unsigned)ESP.getFreePsram(), WiFi.RSSI(), WiFi.status(),
+         wifiDisc, loopStalls, maxLoopGapMs, posCount, posFailCount,
+         jpgCount);
+  }
+#endif
 
 #if HEARTBEAT_LED_MS > 0
   static unsigned long lastBlink = 0;
