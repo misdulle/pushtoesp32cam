@@ -147,21 +147,10 @@ def build_sheets(args):
                 x0 = left0 + c * COL_W + (COL_W - strip_w) / 2.0
                 y0 = strips_y
                 sh.strip_geo[si] = (x0, y0, pattern_w, n)
-                # tab: cut line under it, label, IN arrow
-                sh.add('<line x1="%g" y1="%g" x2="%g" y2="%g" '
-                       'stroke="black" stroke-width="0.25"/>' % (
-                           x0 - 1, y0 + TAB_H, x0 + strip_w + 1, y0 + TAB_H))
                 c0 = sum(per_strip[:si])   # first code index on this strip
-                # IN arrow (triangle pointing to the inner/marker end); the
-                # tab carries no text - the first code row of the strip is
-                # labelled with its code number instead (see below)
-                ay = y0 + TAB_H - 1.2
-                sh.add('<polygon points="%g,%g %g,%g %g,%g" fill="black"/>' % (
-                    x0 + 11.5, ay - 1.1, x0 + 11.5, ay + 1.1, x0 + 10.0, ay))
-                sh.add('<text x="%g" y="%g" font-size="1.6" '
-                       'font-family="Helvetica, Arial, sans-serif" '
-                       'text-anchor="start" fill="black">IN</text>' % (
-                           x0 + 12.0, ay + 0.55))
+                # no tab cut line, no IN arrow/label: the tab is an empty
+                # handling band, and the inner (marker) end is identified
+                # by the first code row's number label in the inner margin
                 # code rows
                 for k in range(n):
                     yc = y0 + (k + 0.5) * args.sector_mm
@@ -186,11 +175,6 @@ def build_sheets(args):
                                    x0 + INNER_MARGIN / 2.0, yc + 0.35,
                                    ROW_LABEL_FONT, x0 + INNER_MARGIN / 2.0,
                                    yc + 0.35, c0))
-            # horizontal cut line below the strip rows of this page row
-            sh.add('<line x1="%g" y1="%g" x2="%g" y2="%g" '
-                   'stroke="black" stroke-width="0.25"/>' % (
-                       left0 - 2, strips_y + row_h, PAGE_W - left0 + 2,
-                       strips_y + row_h))
         # vertical cut lines across both page rows
         y_top = page_rows[0][0]
         y_bot = page_rows[-1][1] + page_rows[-1][2]
