@@ -48,7 +48,6 @@ INNER_MARGIN = 1.5            # radial, marker end
 OUTER_MARGIN = 0.5            # radial, rim end (keep clear of the marks)
 TAB_H = 6.0                   # label tab, cut off before gluing
 STRIP_HEIGHT_MM = 2.046       # tangential height of one code row (geometry.svg)
-ROW_LABEL_FONT = 1.0
 TOP_Y = 10.0                  # first cut line
 ROW_GAP = 6.0                 # between page rows
 
@@ -178,19 +177,6 @@ def build_sheets(args):
                         sh.strip_rects.append(
                             (si, c0 + k, rx, yc - STRIP_HEIGHT_MM / 2.0, rw,
                              STRIP_HEIGHT_MM))
-                    # tiny row label + centre ticks in the margins
-                    sh.add('<text x="%g" y="%g" font-size="%g" '
-                           'font-family="Helvetica, Arial, sans-serif" '
-                           'text-anchor="middle" fill="#999999" '
-                           'transform="rotate(-90 %g %g)">%d</text>' % (
-                               x0 + INNER_MARGIN / 2.0, yc + 0.35,
-                               ROW_LABEL_FONT, x0 + INNER_MARGIN / 2.0,
-                               yc + 0.35, c0 + k))
-                    for tx in (x0 + INNER_MARGIN - 0.7,
-                               x0 + INNER_MARGIN + pattern_w + 0.25):
-                        sh.add('<rect x="%g" y="%g" width="0.15" '
-                               'height="0.7" fill="black"/>' % (
-                                   tx, yc - 0.35))
             # horizontal cut line below the strip rows of this page row
             sh.add('<line x1="%g" y1="%g" x2="%g" y2="%g" '
                    'stroke="black" stroke-width="0.25"/>' % (

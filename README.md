@@ -501,7 +501,9 @@ python3 devtools/make_code_strips_svg.py --axis dec --strips 30
 
 Strip anatomy (radial direction): [1.5 mm inner margin][2-cell
 lead-in + 12-cell marker + 1-cell gap + 9 Gray cells + 3-cell tail][0.5
-mm outer margin]. The marker end is the INNER end (toward the circle
+mm outer margin]. Both margins are completely empty (no labels, no
+ticks) - the only printed content in the strip is the code pattern
+itself. The marker end is the INNER end (toward the circle
 centre); an IN arrow on the label tab points to it. Lengthwise a strip
 is exactly n x 7.4 mm with row centres at (k + 1/2) x 7.4 mm, so
 butt-joined strips keep the exact standard pitch across the joints.
@@ -514,8 +516,10 @@ Printing and gluing:
    6 mm label tabs (strip number + code range) before gluing.
 3. Butt-join the strips end to end around the circle, marker end
    (IN arrow) toward the centre. The 0.5 mm outer margin must stay
-   clear of the existing graduation marks; the 0.7 mm centre ticks in
-   the margins align each code row with its 5-min graduation line.
+   clear of the existing graduation marks; align each strip's first
+   and last code rows with their 5-min graduation lines - the exact
+   (k + 1/2) x 7.4 mm row-centre pitch carries the alignment across
+   the whole strip.
 4. When a strip is too long for one piece, cut it mid-pattern between
    two code rows only - the row-centre pitch survives any joint.
 
