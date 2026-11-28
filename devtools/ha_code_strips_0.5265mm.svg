@@ -3,10 +3,10 @@
 <rect x="0" y="0" width="210" height="297" fill="white"/>
 <!-- code strips: 288 codes, cell 0.5265 mm, pitch 7.40 mm, 20 strips -->
 <line x1="5.8927" y1="22" x2="24.1073" y2="22" stroke="black" stroke-width="0.25"/>
-<text x="6.8927" y="20.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S01  codes 000-014</text>
 <polygon points="18.3927,19.7 18.3927,21.9 16.8927,20.8" fill="black"/>
 <text x="18.8927" y="21.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="9.44563" y="18.677" width="6.3176" height="2.046" fill="black"/>
+<text x="7.6427" y="20.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 7.6427 20.05)">0</text>
 <rect x="9.44563" y="26.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="20.5014" y="26.077" width="0.526467" height="2.046" fill="black"/>
 <rect x="9.44563" y="33.477" width="6.3176" height="2.046" fill="black"/>
@@ -41,11 +41,11 @@
 <rect x="18.922" y="122.277" width="0.526467" height="2.046" fill="black"/>
 <rect x="20.5014" y="122.277" width="0.526467" height="2.046" fill="black"/>
 <line x1="25.8927" y1="22" x2="44.1073" y2="22" stroke="black" stroke-width="0.25"/>
-<text x="26.8927" y="20.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S02  codes 015-029</text>
 <polygon points="38.3927,19.7 38.3927,21.9 36.8927,20.8" fill="black"/>
 <text x="38.8927" y="21.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="29.4456" y="18.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="38.922" y="18.677" width="0.526467" height="2.046" fill="black"/>
+<text x="27.6427" y="20.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 27.6427 20.05)">15</text>
 <rect x="29.4456" y="26.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="38.3956" y="26.077" width="1.05293" height="2.046" fill="black"/>
 <rect x="29.4456" y="33.477" width="6.3176" height="2.046" fill="black"/>
@@ -86,12 +86,12 @@
 <rect x="38.3956" y="122.277" width="0.526467" height="2.046" fill="black"/>
 <rect x="39.975" y="122.277" width="1.05293" height="2.046" fill="black"/>
 <line x1="45.8927" y1="22" x2="64.1073" y2="22" stroke="black" stroke-width="0.25"/>
-<text x="46.8927" y="20.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S03  codes 030-044</text>
 <polygon points="58.3927,19.7 58.3927,21.9 56.8927,20.8" fill="black"/>
 <text x="58.8927" y="21.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="49.4456" y="18.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="58.3956" y="18.677" width="0.526467" height="2.046" fill="black"/>
 <rect x="60.5014" y="18.677" width="0.526467" height="2.046" fill="black"/>
+<text x="47.6427" y="20.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 47.6427 20.05)">30</text>
 <rect x="49.4456" y="26.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="58.3956" y="26.077" width="0.526467" height="2.046" fill="black"/>
 <rect x="49.4456" y="33.477" width="6.3176" height="2.046" fill="black"/>
@@ -131,12 +131,12 @@
 <rect x="57.8691" y="122.277" width="1.5794" height="2.046" fill="black"/>
 <rect x="59.975" y="122.277" width="0.526467" height="2.046" fill="black"/>
 <line x1="65.8927" y1="22" x2="84.1073" y2="22" stroke="black" stroke-width="0.25"/>
-<text x="66.8927" y="20.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S04  codes 045-059</text>
 <polygon points="78.3927,19.7 78.3927,21.9 76.8927,20.8" fill="black"/>
 <text x="78.8927" y="21.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="69.4456" y="18.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="77.8691" y="18.677" width="1.5794" height="2.046" fill="black"/>
 <rect x="79.975" y="18.677" width="1.05293" height="2.046" fill="black"/>
+<text x="67.6427" y="20.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 67.6427 20.05)">45</text>
 <rect x="69.4456" y="26.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="77.8691" y="26.077" width="1.5794" height="2.046" fill="black"/>
 <rect x="80.5014" y="26.077" width="0.526467" height="2.046" fill="black"/>
@@ -184,12 +184,12 @@
 <rect x="77.8691" y="122.277" width="0.526467" height="2.046" fill="black"/>
 <rect x="79.4485" y="122.277" width="1.05293" height="2.046" fill="black"/>
 <line x1="85.8927" y1="22" x2="104.107" y2="22" stroke="black" stroke-width="0.25"/>
-<text x="86.8927" y="20.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S05  codes 060-074</text>
 <polygon points="98.3927,19.7 98.3927,21.9 96.8927,20.8" fill="black"/>
 <text x="98.8927" y="21.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="89.4456" y="18.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="97.8691" y="18.677" width="0.526467" height="2.046" fill="black"/>
 <rect x="99.975" y="18.677" width="0.526467" height="2.046" fill="black"/>
+<text x="87.6427" y="20.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 87.6427 20.05)">60</text>
 <rect x="89.4456" y="26.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="97.8691" y="26.077" width="0.526467" height="2.046" fill="black"/>
 <rect x="99.975" y="26.077" width="1.05293" height="2.046" fill="black"/>
@@ -233,12 +233,12 @@
 <rect x="97.3426" y="122.277" width="1.05293" height="2.046" fill="black"/>
 <rect x="98.922" y="122.277" width="2.10587" height="2.046" fill="black"/>
 <line x1="105.893" y1="22" x2="124.107" y2="22" stroke="black" stroke-width="0.25"/>
-<text x="106.893" y="20.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S06  codes 075-089</text>
 <polygon points="118.393,19.7 118.393,21.9 116.893,20.8" fill="black"/>
 <text x="118.893" y="21.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="109.446" y="18.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="117.343" y="18.677" width="1.05293" height="2.046" fill="black"/>
 <rect x="118.922" y="18.677" width="1.5794" height="2.046" fill="black"/>
+<text x="107.643" y="20.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 107.643 20.05)">75</text>
 <rect x="109.446" y="26.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="117.343" y="26.077" width="1.05293" height="2.046" fill="black"/>
 <rect x="118.922" y="26.077" width="0.526467" height="2.046" fill="black"/>
@@ -282,12 +282,12 @@
 <rect x="119.449" y="122.277" width="0.526467" height="2.046" fill="black"/>
 <rect x="120.501" y="122.277" width="0.526467" height="2.046" fill="black"/>
 <line x1="125.893" y1="22" x2="144.107" y2="22" stroke="black" stroke-width="0.25"/>
-<text x="126.893" y="20.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S07  codes 090-104</text>
 <polygon points="138.393,19.7 138.393,21.9 136.893,20.8" fill="black"/>
 <text x="138.893" y="21.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="129.446" y="18.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="137.343" y="18.677" width="1.5794" height="2.046" fill="black"/>
 <rect x="139.449" y="18.677" width="1.5794" height="2.046" fill="black"/>
+<text x="127.643" y="20.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 127.643 20.05)">90</text>
 <rect x="129.446" y="26.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="137.343" y="26.077" width="1.5794" height="2.046" fill="black"/>
 <rect x="139.449" y="26.077" width="1.05293" height="2.046" fill="black"/>
@@ -338,13 +338,13 @@
 <rect x="137.343" y="122.277" width="0.526467" height="2.046" fill="black"/>
 <rect x="138.396" y="122.277" width="1.5794" height="2.046" fill="black"/>
 <line x1="145.893" y1="22" x2="164.107" y2="22" stroke="black" stroke-width="0.25"/>
-<text x="146.893" y="20.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S08  codes 105-119</text>
 <polygon points="158.393,19.7 158.393,21.9 156.893,20.8" fill="black"/>
 <text x="158.893" y="21.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="149.446" y="18.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="157.343" y="18.677" width="0.526467" height="2.046" fill="black"/>
 <rect x="158.396" y="18.677" width="1.5794" height="2.046" fill="black"/>
 <rect x="160.501" y="18.677" width="0.526467" height="2.046" fill="black"/>
+<text x="147.643" y="20.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 147.643 20.05)">105</text>
 <rect x="149.446" y="26.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="157.343" y="26.077" width="0.526467" height="2.046" fill="black"/>
 <rect x="158.396" y="26.077" width="2.63234" height="2.046" fill="black"/>
@@ -395,12 +395,12 @@
 <rect x="157.343" y="122.277" width="0.526467" height="2.046" fill="black"/>
 <rect x="158.922" y="122.277" width="1.05293" height="2.046" fill="black"/>
 <line x1="165.893" y1="22" x2="184.107" y2="22" stroke="black" stroke-width="0.25"/>
-<text x="166.893" y="20.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S09  codes 120-133</text>
 <polygon points="178.393,19.7 178.393,21.9 176.893,20.8" fill="black"/>
 <text x="178.893" y="21.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="169.446" y="18.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="177.343" y="18.677" width="0.526467" height="2.046" fill="black"/>
 <rect x="179.449" y="18.677" width="0.526467" height="2.046" fill="black"/>
+<text x="167.643" y="20.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 167.643 20.05)">120</text>
 <rect x="169.446" y="26.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="177.343" y="26.077" width="0.526467" height="2.046" fill="black"/>
 <rect x="179.449" y="26.077" width="0.526467" height="2.046" fill="black"/>
@@ -440,13 +440,13 @@
 <rect x="176.816" y="114.877" width="1.05293" height="2.046" fill="black"/>
 <rect x="179.449" y="114.877" width="1.5794" height="2.046" fill="black"/>
 <line x1="185.893" y1="22" x2="204.107" y2="22" stroke="black" stroke-width="0.25"/>
-<text x="186.893" y="20.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S10  codes 134-147</text>
 <polygon points="198.393,19.7 198.393,21.9 196.893,20.8" fill="black"/>
 <text x="198.893" y="21.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="189.446" y="18.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="196.816" y="18.677" width="1.05293" height="2.046" fill="black"/>
 <rect x="199.449" y="18.677" width="0.526467" height="2.046" fill="black"/>
 <rect x="200.501" y="18.677" width="0.526467" height="2.046" fill="black"/>
+<text x="187.643" y="20.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 187.643 20.05)">134</text>
 <rect x="189.446" y="26.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="196.816" y="26.077" width="1.05293" height="2.046" fill="black"/>
 <rect x="199.449" y="26.077" width="0.526467" height="2.046" fill="black"/>
@@ -495,12 +495,12 @@
 <rect x="199.975" y="114.877" width="0.526467" height="2.046" fill="black"/>
 <line x1="3" y1="127" x2="207" y2="127" stroke="black" stroke-width="0.25"/>
 <line x1="5.8927" y1="145" x2="24.1073" y2="145" stroke="black" stroke-width="0.25"/>
-<text x="6.8927" y="143.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S11  codes 148-161</text>
 <polygon points="18.3927,142.7 18.3927,144.9 16.8927,143.8" fill="black"/>
 <text x="18.8927" y="144.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="9.44563" y="141.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="16.8162" y="141.677" width="1.05293" height="2.046" fill="black"/>
 <rect x="18.3956" y="141.677" width="2.10587" height="2.046" fill="black"/>
+<text x="7.6427" y="143.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 7.6427 143.05)">148</text>
 <rect x="9.44563" y="149.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="16.8162" y="149.077" width="1.05293" height="2.046" fill="black"/>
 <rect x="18.3956" y="149.077" width="2.63234" height="2.046" fill="black"/>
@@ -549,12 +549,12 @@
 <rect x="16.8162" y="237.877" width="2.10587" height="2.046" fill="black"/>
 <rect x="20.5014" y="237.877" width="0.526467" height="2.046" fill="black"/>
 <line x1="25.8927" y1="145" x2="44.1073" y2="145" stroke="black" stroke-width="0.25"/>
-<text x="26.8927" y="143.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S12  codes 162-175</text>
 <polygon points="38.3927,142.7 38.3927,144.9 36.8927,143.8" fill="black"/>
 <text x="38.8927" y="144.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="29.4456" y="141.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="36.8162" y="141.677" width="2.10587" height="2.046" fill="black"/>
 <rect x="39.975" y="141.677" width="1.05293" height="2.046" fill="black"/>
+<text x="27.6427" y="143.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 27.6427 143.05)">162</text>
 <rect x="29.4456" y="149.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="36.8162" y="149.077" width="2.10587" height="2.046" fill="black"/>
 <rect x="39.975" y="149.077" width="0.526467" height="2.046" fill="black"/>
@@ -592,12 +592,12 @@
 <rect x="29.4456" y="237.877" width="6.3176" height="2.046" fill="black"/>
 <rect x="36.8162" y="237.877" width="2.63234" height="2.046" fill="black"/>
 <line x1="45.8927" y1="145" x2="64.1073" y2="145" stroke="black" stroke-width="0.25"/>
-<text x="46.8927" y="143.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S13  codes 176-189</text>
 <polygon points="58.3927,142.7 58.3927,144.9 56.8927,143.8" fill="black"/>
 <text x="58.8927" y="144.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="49.4456" y="141.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="56.8162" y="141.677" width="1.5794" height="2.046" fill="black"/>
 <rect x="58.922" y="141.677" width="0.526467" height="2.046" fill="black"/>
+<text x="47.6427" y="143.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 47.6427 143.05)">176</text>
 <rect x="49.4456" y="149.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="56.8162" y="149.077" width="1.5794" height="2.046" fill="black"/>
 <rect x="58.922" y="149.077" width="0.526467" height="2.046" fill="black"/>
@@ -643,12 +643,12 @@
 <rect x="56.8162" y="237.877" width="1.5794" height="2.046" fill="black"/>
 <rect x="59.975" y="237.877" width="1.05293" height="2.046" fill="black"/>
 <line x1="65.8927" y1="145" x2="84.1073" y2="145" stroke="black" stroke-width="0.25"/>
-<text x="66.8927" y="143.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S14  codes 190-203</text>
 <polygon points="78.3927,142.7 78.3927,144.9 76.8927,143.8" fill="black"/>
 <text x="78.8927" y="144.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="69.4456" y="141.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="76.8162" y="141.677" width="1.5794" height="2.046" fill="black"/>
 <rect x="80.5014" y="141.677" width="0.526467" height="2.046" fill="black"/>
+<text x="67.6427" y="143.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 67.6427 143.05)">190</text>
 <rect x="69.4456" y="149.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="76.8162" y="149.077" width="1.5794" height="2.046" fill="black"/>
 <rect x="69.4456" y="156.477" width="6.3176" height="2.046" fill="black"/>
@@ -701,7 +701,6 @@
 <rect x="77.8691" y="237.877" width="0.526467" height="2.046" fill="black"/>
 <rect x="78.922" y="237.877" width="1.5794" height="2.046" fill="black"/>
 <line x1="85.8927" y1="145" x2="104.107" y2="145" stroke="black" stroke-width="0.25"/>
-<text x="86.8927" y="143.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S15  codes 204-217</text>
 <polygon points="98.3927,142.7 98.3927,144.9 96.8927,143.8" fill="black"/>
 <text x="98.8927" y="144.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="89.4456" y="141.677" width="6.3176" height="2.046" fill="black"/>
@@ -709,6 +708,7 @@
 <rect x="97.8691" y="141.677" width="0.526467" height="2.046" fill="black"/>
 <rect x="98.922" y="141.677" width="0.526467" height="2.046" fill="black"/>
 <rect x="99.975" y="141.677" width="0.526467" height="2.046" fill="black"/>
+<text x="87.6427" y="143.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 87.6427 143.05)">204</text>
 <rect x="89.4456" y="149.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="96.8162" y="149.077" width="0.526467" height="2.046" fill="black"/>
 <rect x="97.8691" y="149.077" width="0.526467" height="2.046" fill="black"/>
@@ -761,13 +761,13 @@
 <rect x="99.4485" y="237.877" width="0.526467" height="2.046" fill="black"/>
 <rect x="100.501" y="237.877" width="0.526467" height="2.046" fill="black"/>
 <line x1="105.893" y1="145" x2="124.107" y2="145" stroke="black" stroke-width="0.25"/>
-<text x="106.893" y="143.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S16  codes 218-231</text>
 <polygon points="118.393,142.7 118.393,144.9 116.893,143.8" fill="black"/>
 <text x="118.893" y="144.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="109.446" y="141.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="116.816" y="141.677" width="0.526467" height="2.046" fill="black"/>
 <rect x="117.869" y="141.677" width="1.05293" height="2.046" fill="black"/>
 <rect x="119.449" y="141.677" width="1.5794" height="2.046" fill="black"/>
+<text x="107.643" y="143.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 107.643 143.05)">218</text>
 <rect x="109.446" y="149.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="116.816" y="149.077" width="0.526467" height="2.046" fill="black"/>
 <rect x="117.869" y="149.077" width="1.05293" height="2.046" fill="black"/>
@@ -820,12 +820,12 @@
 <rect x="118.396" y="237.877" width="0.526467" height="2.046" fill="black"/>
 <rect x="119.449" y="237.877" width="0.526467" height="2.046" fill="black"/>
 <line x1="125.893" y1="145" x2="144.107" y2="145" stroke="black" stroke-width="0.25"/>
-<text x="126.893" y="143.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S17  codes 232-245</text>
 <polygon points="138.393,142.7 138.393,144.9 136.893,143.8" fill="black"/>
 <text x="138.893" y="144.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="129.446" y="141.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="136.816" y="141.677" width="0.526467" height="2.046" fill="black"/>
 <rect x="138.396" y="141.677" width="1.5794" height="2.046" fill="black"/>
+<text x="127.643" y="143.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 127.643 143.05)">232</text>
 <rect x="129.446" y="149.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="136.816" y="149.077" width="0.526467" height="2.046" fill="black"/>
 <rect x="138.396" y="149.077" width="1.5794" height="2.046" fill="black"/>
@@ -873,13 +873,13 @@
 <rect x="136.816" y="237.877" width="0.526467" height="2.046" fill="black"/>
 <rect x="138.922" y="237.877" width="2.10587" height="2.046" fill="black"/>
 <line x1="145.893" y1="145" x2="164.107" y2="145" stroke="black" stroke-width="0.25"/>
-<text x="146.893" y="143.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S18  codes 246-259</text>
 <polygon points="158.393,142.7 158.393,144.9 156.893,143.8" fill="black"/>
 <text x="158.893" y="144.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="149.446" y="141.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="156.816" y="141.677" width="0.526467" height="2.046" fill="black"/>
 <rect x="158.922" y="141.677" width="1.05293" height="2.046" fill="black"/>
 <rect x="160.501" y="141.677" width="0.526467" height="2.046" fill="black"/>
+<text x="147.643" y="143.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 147.643 143.05)">246</text>
 <rect x="149.446" y="149.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="156.816" y="149.077" width="0.526467" height="2.046" fill="black"/>
 <rect x="158.922" y="149.077" width="1.05293" height="2.046" fill="black"/>
@@ -919,12 +919,12 @@
 <rect x="156.29" y="237.877" width="1.05293" height="2.046" fill="black"/>
 <rect x="159.975" y="237.877" width="0.526467" height="2.046" fill="black"/>
 <line x1="165.893" y1="145" x2="184.107" y2="145" stroke="black" stroke-width="0.25"/>
-<text x="166.893" y="143.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S19  codes 260-273</text>
 <polygon points="178.393,142.7 178.393,144.9 176.893,143.8" fill="black"/>
 <text x="178.893" y="144.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="169.446" y="141.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="176.29" y="141.677" width="1.05293" height="2.046" fill="black"/>
 <rect x="179.449" y="141.677" width="1.05293" height="2.046" fill="black"/>
+<text x="167.643" y="143.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 167.643 143.05)">260</text>
 <rect x="169.446" y="149.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="176.29" y="149.077" width="1.05293" height="2.046" fill="black"/>
 <rect x="179.449" y="149.077" width="1.5794" height="2.046" fill="black"/>
@@ -971,13 +971,13 @@
 <rect x="178.396" y="237.877" width="1.05293" height="2.046" fill="black"/>
 <rect x="180.501" y="237.877" width="0.526467" height="2.046" fill="black"/>
 <line x1="185.893" y1="145" x2="204.107" y2="145" stroke="black" stroke-width="0.25"/>
-<text x="186.893" y="143.2" font-size="2.2" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">S20  codes 274-287</text>
 <polygon points="198.393,142.7 198.393,144.9 196.893,143.8" fill="black"/>
 <text x="198.893" y="144.35" font-size="1.6" font-family="Helvetica, Arial, sans-serif" text-anchor="start" fill="black">IN</text>
 <rect x="189.446" y="141.677" width="6.3176" height="2.046" fill="black"/>
 <rect x="196.29" y="141.677" width="1.05293" height="2.046" fill="black"/>
 <rect x="198.396" y="141.677" width="1.05293" height="2.046" fill="black"/>
 <rect x="199.975" y="141.677" width="1.05293" height="2.046" fill="black"/>
+<text x="187.643" y="143.05" font-size="1" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#999999" transform="rotate(-90 187.643 143.05)">274</text>
 <rect x="189.446" y="149.077" width="6.3176" height="2.046" fill="black"/>
 <rect x="196.29" y="149.077" width="1.05293" height="2.046" fill="black"/>
 <rect x="198.396" y="149.077" width="1.05293" height="2.046" fill="black"/>
