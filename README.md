@@ -62,9 +62,12 @@ The 1-min marks sit at the fifths between consecutive 5-min marks
   (5-min, at each strip's height) and short (1-min, at the fifths
   between).
 - Fixed part: a single thin pointer line, HORIZONTAL (parallel to the
-  marks), at a fixed height near mid-FOV. It starts at the rim -- the
-  marks' anchored right ends -- and extends rightward to the FOV's
-  edge; it never crosses the code band. The full accuracy comes from
+  marks), at a fixed height near mid-FOV. It does NOT extend throughout
+  the FOV: it ends on its left-hand side where the graduation tics
+  start (on their right-hand side, at the rim -- the marks' anchored
+  right ends) and extends rightward across the 4.56 mm pointer zone
+  only; it never crosses the tic band or the code band. The full
+  accuracy comes from
   interpolating the pointer height between the graduated lines; the
   code just identifies the 5-min line it crosses.
 
@@ -140,19 +143,100 @@ arduino-cli monitor -p /dev/ttyUSB2 -c baudrate=115200,dtr=off,rts=off
 can reset the board mid-boot, truncating the ROM output (a plain
 monitor looks like the sketch dies after `boot:0x13`).
 
+Power and serial wiring (AI-Thinker): the on-board micro-USB port is
+POWER-ONLY (5 V + GND, no data). Power the board from ONE source - a
+solid external 5 V/2 A supply on the 5V pin or a charger on the
+micro-USB port - and wire the USB-serial adapter for the console with
+its VCC LEFT DISCONNECTED: only GND (mandatory common ground),
+adapter TXD -> U0R (GPIO3) and RXD -> U0T (GPIO1). Never tie two 5 V
+sources to the same rail; the board has no auto-reset circuit, so
+DTR/RTS stay unwired. A weak supply (sagging below ~4.5 V at the 5V
+pin while the camera streams and WiFi transmits) is the #1 cause of
+WiFi retransmission stalls on these boards.
+
+Verbose serial diagnostics (compile-time `VERBOSE_SERIAL=1`, default
+on): every log line carries a `[ uptime ]` timestamp, so gaps between
+lines show exactly where time goes:
+
+- `[req] GET /pos from 192.168.x.x` / `[req] /pos done in N ms` - every
+  request with its duration and client address. The Arduino WebServer
+  is single-threaded: one slow request (e.g. a browser tab stuck on
+  `/bmp`) queues every other client behind it.
+- `[/jpg] ... send=N ms tcp_retrans=M` - the send phase stalls = TCP
+  retransmissions; `tcp_retrans` counts segments lwip had to resend
+  during THIS request (one lost segment costs a multi-second timeout
+  because lwip's send buffer is only 5744 bytes).
+- `[/fill] ... kB/s tcp_retrans=` - pure-radio throughput test with the
+  camera out of the path (`time curl -o /dev/null
+  http://<ip>/fill?n=300000`); separates a bad link from everything
+  else.
+- `[loop] STALL: N ms since previous iteration` - the WebServer was
+  blocked N ms; correlate with the `[req]` line just above it.
+- `[decode] get=.. decode=.. ok=.. code=..` - per-`/pos` sensor grab
+  and decode times; `fb_get FAILED` flags a sensor/driver problem.
+- `[/jpg] grab=.. conv=.. send=.. total=..` - `frame2jpg()` time alone
+  is the `conv=` figure (measured 10.5 s once on hardware).
+- `[wifi] STA DISCONNECTED reason=N` - link loss with reason code;
+  the first thing to check when pings go missing.
+- `[beat]` every 10 s - heap, PSRAM free, RSSI, WiFi status, counter
+  totals; a missing beat means the loop is starved.
+- `/debug` additionally reports `pos_count/pos_fail`,
+  `last_get_ms/last_decode_ms`, `wifi_status/wifi_disc`,
+  `loop_stalls/loop_max_gap_ms`, the `/jpg` phase breakdown, and the
+  lwip error counters `tcp_xmit` (retransmitted segments since boot -
+  growing fast = the WiFi link drops frames), `tcp_err`, `link_drop`,
+  `ip_drop`, `mem_err`.
+
+Diagnosing a slow/unresponsive device (the send-stall signature):
+`conv=` small but `send=` large in `[/jpg]`, or growing `tcp_xmit`, or
+idle ping loss > a few %, all point at the WiFi radio path, not the
+sketch. Check in order: power supply (the camera's current spikes sag
+weak 3.3 V rails and the WiFi PA underperforms - use a solid 5 V/2 A
+source and a short good USB cable), distance/obstacles to the AP,
+interference (2.4 GHz congestion, USB3 ports near the antenna), and
+compare `/fill` throughput to `/jpg` send times. Lower the `/jpg`
+payload with `/jpg?q=50` while debugging.
+
 Endpoints:
 
 - `GET /pos` -> `AXIS=HA|DEC`, `CODE=<decoded index>`, `VALUE=<HA hours | DEC degrees>`
-  (HTTP 503 with `ERROR=...` when no strip is in view: cut marker,
-  out-of-range code, lost focus, camera not ready).
+  (HTTP 503 with `ERROR=<stage-specific reason>` on failure - see
+  below).
 - `GET /raw` -> just the decoded index, for calibration.
+
+The 503 `ERROR=` reason names the failed pipeline stage, with the
+numbers that matter for fixing it:
+
+- `frame grab failed after N ms` - sensor/driver level.
+- `strip columns X..Y out of frame WxH` - `STRIP_COL_*` too wide for
+  the frame.
+- `nothing dark enough in strip columns (max_cov=a/b need=c thr=d) -
+  exposure?` - no row of the scan region is dark enough to be a strip:
+  underexposed, wrong region, or the view is empty. The pointer line
+  and marks CANNOT trigger this (they live outside the strip columns).
+- `no strip tall enough (max_run_h=a need>=b cell=c) - only thin lines
+  (pointer/marks) in view?` - dark rows exist but none is a full code
+  strip (0.7 cells tall): the pointer or a graduation line is the only
+  thing crossing the strip columns.
+- `no dark run in strip (thr=d) - all white?` - a strip was located but
+  its radial profile has no dark run at the threshold.
+- `widest dark run=Npx, marker should be 11..13x cell=Mpx -
+  CAL_CELL_PX? region covers marks?` - calibration mismatch (the found
+  run is not the 12-cell marker).
+- `data cells run past strip end (bit i ends x, strip Wpx) -
+  pitch/calibration?` - the 9 windows extend beyond the scanned strip:
+  wrong cell pitch or the strip is cropped in the view.
+- `code out of range N` - decoded index outside 0..287 (HA) / 0..359
+  (DEC): corrupted pattern or the view spans a strip joint.
 - `GET /debug` -> diagnostics: camera init result/error code, init
   tries, detected sensor (expect 0x3660 = OV3660, 0x2640 = OV2640),
-  PSRAM size/free, free heap, grabbed frame size, WiFi IP/RSSI, and
-  min/max/mean levels over the calibrated strip rows (exposure
-  check: dark cells well under ~100, white well over ~180).
+  PSRAM size/free, free heap, grabbed frame size, WiFi IP/RSSI/status,
+  decode counters and timings, loop-stall counters, and min/max/mean
+  levels over the calibrated strip columns (exposure check: dark
+  cells well under ~100, white well over ~180).
 - `GET /jpg` -> the current grayscale frame converted with
-  `frame2jpg()` (~15-60 kB, ~0.3 s) - the fast way to aim and focus;
+  `frame2jpg()` (~15-60 kB, ~0.3 s; optional `/jpg?q=30..95` quality,
+  default 85) - the fast way to aim and focus;
   the sensor stays in grayscale, so `/pos` is unaffected.
 - `GET /bmp` -> the current frame as a full-resolution grayscale BMP
   (~301 kB at VGA, slower to transfer) - pixel-exact inspection.
@@ -165,6 +249,20 @@ Endpoints:
   with `?all=1` sweeps the whole ladder. `fps_max` is the continuous
   rate; the working default is SVGA (800x600, ~5.6 fps measured on the
   OV3660 - the biggest image meeting the 5 fps target).
+- `GET /celpx` -> runtime `CAL_CELL_PX` adjustment without re-flashing:
+  no arguments reports the current value, `?v=N` sets it (1..32, at the
+  640-column reference; effective pitch = N x frame_width/640 px) and
+  persists it in NVS (survives reboot and re-flash), `?v=0` restores
+  the compile-time default. Iterate with `/raw` and the `/pos` error
+  messages (e.g. `widest dark run=Npx, marker should be 11..13x
+  cell=Mpx` -> set v so that v x width/640 = N/12).
+- `GET /led` -> flash LED (GPIO4) control: `?on=1` on at full
+  brightness, `?on=1&level=0..255` for PWM brightness, `?on=0` off;
+  no arguments reports the state (`LED=on level=N` / `LED=off`).
+  Manual control suspends the heartbeat blinker until turned off.
+  The LED points at the circle: with fixed exposure it shifts the
+  band levels - useful to test illumination, but turn it off for
+  `/pos` readings.
 - `GET /init` -> retry camera init without rebooting (the sketch never
   restarts on camera failure: WiFi and the diagnostics endpoints stay
   up so you can iterate over HTTP alone).
@@ -178,20 +276,27 @@ geometry (VGA-calibrated `CAL_CELL_PX`/`STRIP_COL_*` apply to either).
 Calibration knobs at the top of the sketch:
 
 - `CAL_CELL_PX`: expected radial length of one data cell in pixels at
-  640 columns (scaled by the actual frame width). Default 13 -- at
-  the geometry.svg FOV (25.7 mm radial over the frame width) that is
-  the expected value: ~16 px/cell at SVGA, ~13 at 640 columns. The
+  640 columns (scaled by the actual frame width). Default 19 -- from
+  the measured vertical (tangential) FOV of ~13.5 mm over 600 px:
+  44.4 px/mm -> 18 mm radial over the 800 px width at SVGA ->
+  23.4 px/cell -> 18.7 at 640 columns, rounded to 19. The
   marker-length guard is 11..13 x `CAL_CELL_PX`; measure the marker's
-  length along X on a `/jpg` or `/bmp` and divide by 12. All 27 cells
-  must fit in the strip region, so the ceiling is ~21 px at VGA,
-  ~27 px at SVGA.
+  length along X on a `/jpg` or `/bmp` and divide by 12. With the
+  default strip region (below) 19 is also the ceiling: all 27 cells
+  must fit in the strip region. Fine-tune at runtime without
+  re-flashing via `GET /celpx?v=N` (NVS-persisted; `?v=0` restores
+  this default).
 - `STRIP_COL_START` / `STRIP_COL_END`: the columns the strips' radial
-  extent covers (40..460 at 640 columns). Aim so the code band fills
-  this region; the decoder's coverage scan runs over these columns
-  only, so the graduated marks (in their own band to the right) never
+  extent covers (50..580 at 640 columns). The defaults cover the
+  16.13 mm code zone when it fills the 18 mm radial FOV: aim so the
+  strips' left edge sits at/near the FOV's left edge and the code band
+  fills the region. The decoder's coverage scan runs over these
+  columns only, so the graduated marks (in their own band to the
+  right, >= 16.73 mm from the strip's left edge) and the pointer never
   enter the scan. `/debug`'s level stats cover the same columns (all
   rows) -- use them for the exposure check (dark cells well under
-  ~100, white well over ~180).
+  ~100, white well over ~180) and, with `/jpg`, to check the region
+  placement.
 - `CIRCLE_STRIP_FLIP`: set to 1 if the data cells read opposite to
   the painted order along X (window 0 = MSB = the data cell nearest
   the marker, i.e. the strip's left/inner end, by default; check by
@@ -389,10 +494,11 @@ marker, 1-cell gap, 9 Gray cells, 3-cell tail) stacked one per 5-min
 line in a LEFT radial band, the graduated marks (long 5-min at each
 strip's height, short 1-min at the fifths, anchored at the rim) sit in
 a separate band to their RIGHT, and the fixed pointer is a single thin
-horizontal line at mid-height, starting at the rim (the marks'
-anchored right ends) and extending rightward to the FOV edge -- it
-never crosses the code band -- the fine reading is the pointer
-height interpolated between graduated lines. Use it as a print/screen
+horizontal line at mid-height that ends on its left where the
+graduation tics start (at the rim, the marks' anchored right-hand
+ends) and extends rightward across the pointer zone -- it never
+crosses the tic band or the code band -- the fine reading is the
+pointer height interpolated between graduated lines. Use it as a print/screen
 reference for laying out the real circle bands, or as a decode test
 target:
 
@@ -445,8 +551,12 @@ python3 devtools/make_code_strips_svg.py --axis dec --strips 30
 
 Strip anatomy (radial direction): [1.5 mm inner margin][2-cell
 lead-in + 12-cell marker + 1-cell gap + 9 Gray cells + 3-cell tail][0.5
-mm outer margin]. The marker end is the INNER end (toward the circle
-centre); an IN arrow on the label tab points to it. Lengthwise a strip
+mm outer margin]. Both margins are completely empty (no labels, no
+ticks) except the first code row of each strip, which carries its code
+number (rotated) in the inner margin - so the labeled end IS the
+marker/inner end, facing the circle centre; the 6 mm tab above each
+strip is an empty handling band, cut off before gluing. The only
+cut guides are the vertical column lines. Lengthwise a strip
 is exactly n x 7.4 mm with row centres at (k + 1/2) x 7.4 mm, so
 butt-joined strips keep the exact standard pitch across the joints.
 
@@ -454,12 +564,14 @@ Printing and gluing:
 
 1. Print at 100 % scale (no fit-to-page) and verify the 74 mm check
    bar on each sheet (10 code pitches) with a ruler.
-2. Cut the strips apart along the printed cut lines, and cut off the
-   6 mm label tabs (strip number + code range) before gluing.
-3. Butt-join the strips end to end around the circle, marker end
-   (IN arrow) toward the centre. The 0.5 mm outer margin must stay
-   clear of the existing graduation marks; the 0.7 mm centre ticks in
-   the margins align each code row with its 5-min graduation line.
+2. Cut the strips apart along the vertical cut lines, and cut off the
+   6 mm empty tab above each strip before gluing.
+3. Butt-join the strips end to end around the circle, labeled
+   (marker) end toward the centre. The 0.5 mm outer margin must stay
+   clear of the existing graduation marks; align each strip's first
+   and last code rows with their 5-min graduation lines - the exact
+   (k + 1/2) x 7.4 mm row-centre pitch carries the alignment across
+   the whole strip.
 4. When a strip is too long for one piece, cut it mid-pattern between
    two code rows only - the row-centre pitch survives any joint.
 
@@ -468,6 +580,56 @@ against the reference 27-cell pattern for all codes, all intra-strip
 pitches are verified to exactly 7.4 mm, and a full raster decode (the
 `make_test_image.py` pipeline at 19 px/cell) recovers every one of the
 288 rows with zero failures.
+
+## Printable calibration target
+
+`devtools/make_test_target_svg.py` generates a print-and-shoot check
+target in the real instrument geometry: `devtools/ha_test_target.svg`
+(A4 portrait) holds 10 well-separated fields in a 2 x 5 grid, EACH
+MEANT TO BE SHOT INDIVIDUALLY. Each field is a drawn rectangle
+representing the FULL CAMERA FOV: default 26.21 x 19.66 mm -- the full
+radial anatomy at a true 4:3 aspect, matching the 800x600 (SVGA) frame
+(retune with `--fov-w/--fov-h` to your camera's actual view): place
+the paper under the camera so the printed frame coincides with the
+camera view.
+
+Inside each frame the scene is simulated as the camera sees it:
+
+- the fixed pointer line at the frame's MID-HEIGHT (the pointer is
+  fixed, roughly at half FOV height), running from the rim (where the
+  tics' anchored right-hand ends are) across the pointer zone only;
+- code strips as horizontal bands at the exact 7.4 mm pitch, code zone
+  starting at the frame's left edge (the aim position); the 4:3 FOV
+  spans ~2.7 pitches, so 2-3 CODES ARE VISIBLE: the nearest strip at a
+  per-field sweep phase (-3.33 .. +3.33 mm, odd quarter-1-min-step
+  offsets, never coinciding with a mark) plus the neighbouring strips
+  (codes +/-1) drawn and CLIPPED at the frame edge exactly as the real
+  view would cut them;
+- the 1-min/5-min marks in their band to the right, anchored at the
+  rim.
+
+The expected reading is the strip NEAREST the pointer: printed below
+each frame (F1: CODE=0 ... F10: CODE=287, with the pointer offset and
+which neighbour codes are also in view -- those must NOT be returned).
+Captions and labels stay outside the frames. Print at 100 % scale
+(verify the 74 mm bar = 10 pitches with a ruler).
+
+Matching the frame to the camera distance: at the full-anatomy 4:3
+frame the tangential FOV is ~19.7 mm (camera ~45 % farther from the
+circle than at the 13.5 mm measurement) and the cell is ~12.9 px at
+640 columns, i.e. `CAL_CELL_PX` ~13 (set live with `/celpx?v=13`) with
+`STRIP_COL_*` covering ~35..395. At the current close position
+(13.5 mm tangential, 18 mm radial) only the code zone fits in view --
+regenerate with `--fov-w 18 --fov-h 13.5` for that case (the
+rim/pointer then lie outside the frame by construction) and keep
+`CAL_CELL_PX` 19.
+
+```
+python3 devtools/make_test_target_svg.py                    # default 10 fields
+python3 devtools/make_test_target_svg.py --codes 5 100 200  # custom selection
+python3 devtools/make_test_target_svg.py --fov-w 18 --fov-h 13.5
+python3 devtools/make_test_target_svg.py --wrap 360         # DEC neighbour codes
+```
 
 ## Next steps
 

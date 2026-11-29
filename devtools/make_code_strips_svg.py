@@ -48,7 +48,7 @@ INNER_MARGIN = 1.5            # radial, marker end
 OUTER_MARGIN = 0.5            # radial, rim end (keep clear of the marks)
 TAB_H = 6.0                   # label tab, cut off before gluing
 STRIP_HEIGHT_MM = 2.046       # tangential height of one code row (geometry.svg)
-ROW_LABEL_FONT = 1.0
+ROW_LABEL_FONT = 1.0          # first-code label (rotated, inner margin)
 TOP_Y = 10.0                  # first cut line
 ROW_GAP = 6.0                 # between page rows
 
@@ -147,24 +147,10 @@ def build_sheets(args):
                 x0 = left0 + c * COL_W + (COL_W - strip_w) / 2.0
                 y0 = strips_y
                 sh.strip_geo[si] = (x0, y0, pattern_w, n)
-                # tab: cut line under it, label, IN arrow
-                sh.add('<line x1="%g" y1="%g" x2="%g" y2="%g" '
-                       'stroke="black" stroke-width="0.25"/>' % (
-                           x0 - 1, y0 + TAB_H, x0 + strip_w + 1, y0 + TAB_H))
                 c0 = sum(per_strip[:si])   # first code index on this strip
-                c1 = c0 + n - 1
-                sh.add('<text x="%g" y="%g" font-size="2.2" '
-                       'font-family="Helvetica, Arial, sans-serif" '
-                       'text-anchor="start" fill="black">S%02d  codes %03d-%03d'
-                       '</text>' % (x0, y0 + TAB_H - 1.8, si + 1, c0, c1))
-                # IN arrow (triangle pointing to the inner/marker end)
-                ay = y0 + TAB_H - 1.2
-                sh.add('<polygon points="%g,%g %g,%g %g,%g" fill="black"/>' % (
-                    x0 + 11.5, ay - 1.1, x0 + 11.5, ay + 1.1, x0 + 10.0, ay))
-                sh.add('<text x="%g" y="%g" font-size="1.6" '
-                       'font-family="Helvetica, Arial, sans-serif" '
-                       'text-anchor="start" fill="black">IN</text>' % (
-                           x0 + 12.0, ay + 0.55))
+                # no tab cut line, no IN arrow/label: the tab is an empty
+                # handling band, and the inner (marker) end is identified
+                # by the first code row's number label in the inner margin
                 # code rows
                 for k in range(n):
                     yc = y0 + (k + 0.5) * args.sector_mm
@@ -178,24 +164,17 @@ def build_sheets(args):
                         sh.strip_rects.append(
                             (si, c0 + k, rx, yc - STRIP_HEIGHT_MM / 2.0, rw,
                              STRIP_HEIGHT_MM))
-                    # tiny row label + centre ticks in the margins
-                    sh.add('<text x="%g" y="%g" font-size="%g" '
-                           'font-family="Helvetica, Arial, sans-serif" '
-                           'text-anchor="middle" fill="#999999" '
-                           'transform="rotate(-90 %g %g)">%d</text>' % (
-                               x0 + INNER_MARGIN / 2.0, yc + 0.35,
-                               ROW_LABEL_FONT, x0 + INNER_MARGIN / 2.0,
-                               yc + 0.35, c0 + k))
-                    for tx in (x0 + INNER_MARGIN - 0.7,
-                               x0 + INNER_MARGIN + pattern_w + 0.25):
-                        sh.add('<rect x="%g" y="%g" width="0.15" '
-                               'height="0.7" fill="black"/>' % (
-                                   tx, yc - 0.35))
-            # horizontal cut line below the strip rows of this page row
-            sh.add('<line x1="%g" y1="%g" x2="%g" y2="%g" '
-                   'stroke="black" stroke-width="0.25"/>' % (
-                       left0 - 2, strips_y + row_h, PAGE_W - left0 + 2,
-                       strips_y + row_h))
+                    # code number label, FIRST ROW OF THE STRIP ONLY: rotated
+                    # into the inner margin, clear of the pattern (which
+                    # starts 1.5 mm from the strip's left edge)
+                    if k == 0:
+                        sh.add('<text x="%g" y="%g" font-size="%g" '
+                               'font-family="Helvetica, Arial, sans-serif" '
+                               'text-anchor="middle" fill="#999999" '
+                               'transform="rotate(-90 %g %g)">%d</text>' % (
+                                   x0 + INNER_MARGIN / 2.0, yc + 0.35,
+                                   ROW_LABEL_FONT, x0 + INNER_MARGIN / 2.0,
+                                   yc + 0.35, c0))
         # vertical cut lines across both page rows
         y_top = page_rows[0][0]
         y_bot = page_rows[-1][1] + page_rows[-1][2]

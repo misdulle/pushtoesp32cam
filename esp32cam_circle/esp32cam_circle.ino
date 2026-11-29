@@ -34,6 +34,14 @@
 #include "esp_camera.h"
 #include <WiFi.h>
 #include <WebServer.h>
+#include <Preferences.h>
+#include <stdarg.h>
+/*
+  lwip statistics: tcp.xmit counts retransmitted segments. Multi-second
+  /jpg send stalls with a single 'send=' phase = TCP retransmission
+  timeouts on the WiFi link; this counter proves it per request.
+*/
+#include "lwip/stats.h"
 
 #define AXIS_HA  0
 #define AXIS_DEC 1
@@ -98,29 +106,38 @@
   graduated marks (1-min = 2.84 mm long, 5-min = 4.85 mm, anchored at
   the rim) sit in a separate band to their RIGHT (4.93 mm deep). The
   fixed pointer line runs parallel to the marks (horizontal) at a
-  fixed height near mid-FOV, from the rim (the marks' anchored right
-  ends) 4.56 mm to the right -- it never crosses the code band; the
-  decoder reads the strip closest to that height.
+  fixed height near mid-FOV; it ends on its left where the graduation
+  tics start (at the rim, the marks' anchored right ends) and extends
+  4.56 mm to the right across the pointer zone -- it never crosses the
+  tic band or the code band; the decoder reads the strip closest to
+  that height.
 
   CAL_CELL_PX     radial cell pitch in px at 640 columns (VGA-
-                  calibrated; scaled by width/640). Default 13 = the
-                  sketch-scale FOV (25.7 mm radial over 800 px at
-                  SVGA -> 16 px/cell -> 12.8 at 640). Max ~21 at VGA,
-                  ~27 at SVGA (27 cells must fit the strip region).
+                  calibrated; scaled by width/640). Default 19 = the
+                  measured FOV (13.5 mm tangential over 600 px -> 44.4
+                  px/mm -> 18 mm radial over 800 px at SVGA -> 23.4
+                  px/cell -> 18.7 at 640). With the default strip
+                  region this is also the max (27 cells must fit it).
+                  Runtime-adjustable without re-flashing via
+                  GET /celpx?v=N (NVS-persisted; ?v=0 restores this
+                  default).
   STRIP_COL_*     columns covered by the strips' radial extent
-                  (scaled the same way). The coverage scan runs over
-                  these columns only, so the graduated marks (in
-                  their own band) and the pointer (which only exists
-                  right of the marks' rim) never enter it; the
-                  run-height filter additionally rejects any thin
-                  horizontal artifact.
+                  (scaled the same way). Defaults 50..580 cover the
+                  16.13 mm code zone when it fills the 18 mm radial
+                  FOV (aim: strip left edge at/near the FOV left
+                  edge); the coverage scan runs over these columns
+                  only, so the graduated marks (in their own band,
+                  >= 16.73 mm from the strip's left edge) and the
+                  pointer never enter it; the run-height filter
+                  additionally rejects any thin horizontal artifact.
+                  Check placement with /jpg + /debug band stats.
   CIRCLE_STRIP_FLIP  set to 1 if the data cells read opposite to the
                   painted order (window 0 = MSB = the data cell
                   nearest the marker by default).
 */
-#define CAL_CELL_PX 13
-#define STRIP_COL_START 40
-#define STRIP_COL_END 460
+#define CAL_CELL_PX 19
+#define STRIP_COL_START 50
+#define STRIP_COL_END 580
 #ifndef CIRCLE_STRIP_FLIP
 #define CIRCLE_STRIP_FLIP 0
 #endif
@@ -150,6 +167,32 @@ unsigned long bmpTotalMs = 0;
 unsigned long bmpCount = 0;
 size_t jpgLen = 0;
 unsigned long jpgMs = 0;
+unsigned long jpgGrabMs = 0;
+unsigned long jpgConvMs = 0;
+unsigned long jpgSendMs = 0;
+unsigned long jpgCount = 0;
+unsigned long posCount = 0;
+unsigned long posFailCount = 0;
+unsigned long lastGetMs = 0;
+unsigned long lastDecodeMs = 0;
+unsigned long wifiDisc = 0;
+unsigned long loopStalls = 0;
+unsigned long maxLoopGapMs = 0;
+/*
+  Manual flash-LED control (GET /led): -1 = no manual state (the
+  optional heartbeat blinker owns the pin), 0 = off, 1..255 = on at
+  that PWM level. The flash LED is GPIO4 on the AI-Thinker board.
+*/
+int ledManual = -1;
+
+/*
+  Runtime-adjustable CAL_CELL_PX (GET /celpx). Holds the radial cell
+  pitch in px at the 640-column reference, same units as the CAL_CELL_PX
+  define (the compile-time value is the default); persisted in NVS so a
+  calibrated value survives reboots and re-flash.
+*/
+int cellPx640 = CAL_CELL_PX;
+Preferences prefs;
 
 /*
   Bench heartbeat: blinks the on-board (flash) LED without blocking.
@@ -158,6 +201,50 @@ unsigned long jpgMs = 0;
 */
 #define HEARTBEAT_LED_MS 0
 #define HEARTBEAT_LED_PIN 4
+
+/*
+  Verbose serial logging. Every log line carries a [ uptime ] timestamp,
+  so a stalled phase is visible by the gap between consecutive lines.
+  Watch with the fixed monitor: dtr=off,rts=off (see README).
+
+  What to look for when the device feels unresponsive:
+   - "loop stall: N ms"     the single-threaded WebServer was blocked N ms
+                            (a handler doing a slow grab/encode/send); every
+                            other HTTP client queues behind it, and pings
+                            can be delayed the same way. The [req] lines
+                            before it show WHICH request did it and from
+                            what address (rogue browser tab stuck on /bmp
+                            or /jpg serializes everything).
+   - "wifi DISCONNECTED"    link loss (reason code) - would explain
+                            packet loss directly.
+   - "beat" lines every 10 s  a MISSING beat means the whole loop is
+                            starved; the heap/psram/rssi fields track
+                            fragmentation and link quality.
+   - "[decode] fb_get FAILED" / slow get= - sensor or driver problem.
+   - "[jpg] conv=..."       frame2jpg time alone (measured 10.5 s once on
+                            hardware - this line proves/disproves it).
+*/
+#ifndef VERBOSE_SERIAL
+#define VERBOSE_SERIAL 1
+#endif
+/* Periodic heartbeat log line; 0 disables. */
+#ifndef HEARTBEAT_LOG_MS
+#define HEARTBEAT_LOG_MS 10000
+#endif
+
+#if VERBOSE_SERIAL
+void logts(const char* fmt, ...) {
+  unsigned long ms = millis();
+  Serial.printf("[%6lu.%03lu] ", ms / 1000UL, ms % 1000UL);
+  va_list ap;
+  va_start(ap, fmt);
+  Serial.vprintf(fmt, ap);
+  va_end(ap);
+}
+#define VLOG(...) logts(__VA_ARGS__)
+#else
+#define VLOG(...) do {} while (0)
+#endif
 
 float angleFromCode(int n) {
   if (CIRCLE_AXIS == AXIS_HA) {
@@ -235,6 +322,14 @@ int findWidestDarkRun(const uint8_t* v, int len, uint8_t thr, int* width_out) {
   run (12-cell marker) with the 11..13-cell guard -> 9 Gray windows ->
   binary code.
 */
+/*
+  Last decode failure reason, for the HTTP error replies (cleared on
+  success). Stage-by-stage so a 503 says exactly what failed:
+  frame grab / strip-colum region / strip-in-view (coverage) / marker
+  run / data windows. push_to.py shows it verbatim.
+*/
+char decodeErr[112];
+
 bool decodeFb(camera_fb_t* fb, int* code_out) {
   int w = fb->width;
   int h = fb->height;
@@ -243,15 +338,18 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
   int cols = cEnd - cStart;
   if (cStart < 0 || cols <= 0 || cEnd > w ||
           fb->len < (size_t)((size_t)h * w)) {
+    snprintf(decodeErr, sizeof(decodeErr),
+             "strip columns %d..%d out of frame %dx%d", cStart, cEnd, w, h);
     esp_camera_fb_return(fb);
     return false;
   }
   /*
-    Geometry is calibrated for VGA (CAL_CELL_PX at 640 columns); scale
-    with the frame width (the radial direction is X). PSRAM-less
-    modules get QVGA so the grayscale framebuffer fits in DRAM.
+    Geometry is calibrated for VGA (cellPx640 = CAL_CELL_PX units at 640
+    columns; runtime-adjustable via GET /celpx); scale with the frame
+    width (the radial direction is X). PSRAM-less modules get QVGA so
+    the grayscale framebuffer fits in DRAM.
   */
-  int cellPx = (int)(CAL_CELL_PX * w / 640.0f + 0.5f);
+  int cellPx = (int)(cellPx640 * w / 640.0f + 0.5f);
   if (cellPx < 1) cellPx = 1;
 
   /* uint32_t bins: a strip region can hold >65535 pixels of one level. */
@@ -292,11 +390,16 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
   int stripY0 = -1, stripY1 = -1;
   long bestDist = -1;
   int rs = -1;
+  /* diagnostics: best coverage seen and tallest run seen (any height) */
+  int maxCov = 0;
+  int maxRunH = 0;
   for (int y = 0; y <= h; y++) {
     bool good = (y < h) && (rowcov[y] >= minCov);
+    if (y < h && rowcov[y] > maxCov) maxCov = rowcov[y];
     if (good && rs < 0) {
       rs = y;
     } else if (!good && rs >= 0) {
+      if (y - rs > maxRunH) maxRunH = y - rs;
       if (y - rs >= minHeight) {
         long dist = (long)(rs + y) / 2 - h / 2;
         if (dist < 0) dist = -dist;
@@ -310,6 +413,17 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
     }
   }
   if (stripY0 < 0) {
+    if (maxCov < minCov) {
+      snprintf(decodeErr, sizeof(decodeErr),
+               "nothing dark enough in strip columns "
+               "(max_cov=%d/%d need=%d thr=%d) - exposure?",
+               maxCov, cols, minCov, thr);
+    } else {
+      snprintf(decodeErr, sizeof(decodeErr),
+               "no strip tall enough (max_run_h=%dpx need>=%dpx cell=%dpx) "
+               "- only thin lines (pointer/marks) in view?",
+               maxRunH, minHeight, cellPx);
+    }
     esp_camera_fb_return(fb);
     return false;
   }
@@ -350,7 +464,17 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
 
   int markerW = 0;
   int markerStart = findWidestDarkRun(prof, profLen, thr, &markerW);
-  if (markerStart < 0 || markerW < 11 * cellPx || markerW > 13 * cellPx) {
+  if (markerStart < 0) {
+    snprintf(decodeErr, sizeof(decodeErr),
+             "no dark run in strip (thr=%d) - all white?", thr);
+    esp_camera_fb_return(fb);
+    return false;
+  }
+  if (markerW < 11 * cellPx || markerW > 13 * cellPx) {
+    snprintf(decodeErr, sizeof(decodeErr),
+             "widest dark run=%dpx, marker should be 11..13x cell=%dpx "
+             "- CAL_CELL_PX? region covers marks?",
+             markerW, cellPx);
     esp_camera_fb_return(fb);
     return false;
   }
@@ -362,6 +486,9 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
     int y0 = bandStart + (int)(i * pitch + 0.5f);
     int y1 = bandStart + (int)((i + 1) * pitch + 0.5f);
     if (y0 < 0 || y1 <= y0 || y1 > profLen) {
+      snprintf(decodeErr, sizeof(decodeErr),
+               "data cells run past strip end (bit %d ends %d, strip %dpx) "
+               "- pitch/calibration?", i, y1, profLen);
       esp_camera_fb_return(fb);
       return false;
     }
@@ -379,16 +506,42 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
 
   esp_camera_fb_return(fb);
   *code_out = (int)grayToBinary(gray);
+  decodeErr[0] = 0;
   return true;
 }
 
 bool decodeCircle(int* code_out) {
   if (!camReady) return false;
+  unsigned long t0 = millis();
   fb = esp_camera_fb_get();
-  if (!fb) return false;
+  lastGetMs = millis() - t0;
+  if (!fb) {
+    snprintf(decodeErr, sizeof(decodeErr), "frame grab failed after %lu ms",
+             lastGetMs);
+    VLOG("[decode] %s\n", decodeErr);
+    return false;
+  }
   /* decodeFb releases the buffer itself on every path */
-  return decodeFb(fb, code_out);
+  unsigned long t1 = millis();
+  bool ok = decodeFb(fb, code_out);
+  lastDecodeMs = millis() - t1;
+  VLOG("[decode] get=%lu ms decode=%lu ms ok=%d code=%d\n",
+       lastGetMs, lastDecodeMs, (int)ok, ok ? *code_out : -1);
+  return ok;
 }
+
+/*
+  Wrap a route so every request is logged with its duration and the
+  client's address (the Arduino WebServer serves ONE client at a time -
+  a single slow or wedged request serializes everything else).
+*/
+#define ROUTE(path, fn) server.on(path, HTTP_GET, []() { \
+    unsigned long t0 = millis(); \
+    VLOG("[req] GET %s from %s\n", path, \
+         server.client().remoteIP().toString().c_str()); \
+    fn(); \
+    VLOG("[req] %s done in %lu ms\n", path, millis() - t0); \
+  })
 
 /*
   Text response helper: mirrors every response on Serial, so the same
@@ -402,14 +555,18 @@ void reply(int code, String msg) {
 }
 
 void handlePos() {
+  posCount++;
   int code = -1;
   if (!camReady) {
+    posFailCount++;
     reply(503, "ERROR=camera not ready err=0x" +
           String((unsigned)camErr, HEX) + "\n");
     return;
   }
   if (!decodeCircle(&code)) {
-    reply(503, "ERROR=decode failed\n");
+    posFailCount++;
+    reply(503, String("ERROR=") +
+          (decodeErr[0] ? decodeErr : "decode failed") + "\n");
     return;
   }
   float value = angleFromCode(code);
@@ -428,14 +585,18 @@ void handlePos() {
 }
 
 void handleRaw() {
+  posCount++;
   int code = -1;
   if (!camReady) {
+    posFailCount++;
     reply(503, "ERROR=camera not ready err=0x" +
           String((unsigned)camErr, HEX) + "\n");
     return;
   }
   if (!decodeCircle(&code)) {
-    reply(503, "ERROR=decode failed\n");
+    posFailCount++;
+    reply(503, String("ERROR=") +
+          (decodeErr[0] ? decodeErr : "decode failed") + "\n");
     return;
   }
   reply(200, String(code) + "\n");
@@ -477,10 +638,15 @@ esp_err_t cameraInit() {
   config.grab_mode = CAMERA_GRAB_LATEST;
 
   if (camReady) {
+    unsigned long tDeinit = millis();
     esp_camera_deinit();
     camReady = false;
+    VLOG("[camera] deinit done in %lu ms\n", millis() - tDeinit);
   }
+  unsigned long tInit = millis();
   esp_err_t err = esp_camera_init(&config);
+  VLOG("[camera] init %s in %lu ms (try %lu)\n",
+       err == ESP_OK ? "OK" : "FAILED", millis() - tInit, camInitCount + 1);
   camErr = err;
   camReady = (err == ESP_OK);
   camInitCount++;
@@ -501,11 +667,14 @@ esp_err_t cameraInit() {
   }
   if (!camReady) {
     Serial.printf("camera init failed 0x%x (try %lu)\n", err, camInitCount);
+  } else {
+    VLOG("[camera] sensor configured: fixed exposure, gain 0\n");
   }
   return err;
 }
 
 void handleDebug() {
+  unsigned long tDbg = millis();
   String msg;
   msg += "AXIS=";
   msg += (CIRCLE_AXIS == AXIS_HA) ? "HA" : "DEC";
@@ -524,8 +693,37 @@ void handleDebug() {
            " total_ms=" + String(bmpTotalMs) + "\n";
   }
   if (jpgLen) {
-    msg += "jpg_len=" + String(jpgLen) + " jpg_ms=" + String(jpgMs) + "\n";
+    msg += "jpg_len=" + String(jpgLen) + " jpg_grab_ms=" +
+           String(jpgGrabMs) + " jpg_conv_ms=" + String(jpgConvMs) +
+           " jpg_send_ms=" + String(jpgSendMs) + " jpg_ms=" +
+           String(jpgMs) + "\n";
   }
+  msg += "pos_count=" + String(posCount) + " pos_fail=" +
+         String(posFailCount) + "\n";
+  msg += "last_get_ms=" + String(lastGetMs) + " last_decode_ms=" +
+         String(lastDecodeMs) + "\n";
+  msg += "wifi_status=" + String(WiFi.status()) + " wifi_disc=" +
+         String(wifiDisc) + "\n";
+  msg += "loop_stalls=" + String(loopStalls) + " loop_max_gap_ms=" +
+         String(maxLoopGapMs) + "\n";
+  msg += "led=" + String(ledManual > 0 ? "on level=" + String(ledManual)
+                                       : String("off")) + "\n";
+  msg += "celpx=" + String(cellPx640) +
+         (cellPx640 == CAL_CELL_PX ? String(" (default)") : String("")) +
+         "\n";
+#if LWIP_STATS && TCP_STATS
+  /*
+    tcp_xmit = retransmitted TCP segments since boot. Growing fast =
+    the WiFi link is dropping frames (interference / weak supply);
+    every lost segment can stall a TCP send for seconds.
+  */
+  const struct stats_glob* st = stats_get();
+  msg += "tcp_xmit=" + String((unsigned long)st->tcp.xmit) +
+         " tcp_err=" + String((unsigned long)st->tcp.err) +
+         " link_drop=" + String((unsigned long)st->link.drop) +
+         " ip_drop=" + String((unsigned long)st->ip.drop) +
+         " mem_err=" + String((unsigned long)st->mem.err) + "\n";
+#endif
   if (camReady) {
     sensor_t* s = esp_camera_sensor_get();
     if (s) {
@@ -538,6 +736,7 @@ void handleDebug() {
     }
     camera_fb_t* d = esp_camera_fb_get();
     if (d) {
+      msg += "dbg_grab_ms=" + String(millis() - tDbg) + "\n";
       msg += "frame=" + String(d->width) + "x" + String(d->height) +
              " len=" + String(d->len) + "\n";
       /* Level statistics over the calibrated strip columns. */
@@ -569,6 +768,7 @@ void handleDebug() {
     }
   }
   reply(200, msg);
+  VLOG("[/debug] replied (%u bytes)\n", (unsigned)msg.length());
 }
 
 void handleReinit() {
@@ -709,6 +909,74 @@ void handleBench() {
 }
 
 /*
+  Runtime CAL_CELL_PX: GET /celpx reports, ?v=N sets (NVS-persisted),
+  ?v=0 or ?default=1 restores the compile-time default. Same 640-column
+  reference units as the define: effective pitch at frame width W is
+  v*W/640 px. Use /raw + /pos error messages to iterate, /debug to see
+  the current value.
+*/
+void handleCellPx() {
+  if (server.hasArg("v")) {
+    int v = server.arg("v").toInt();
+    if (v <= 0) {
+      v = CAL_CELL_PX;
+      prefs.putInt("celpx", v);
+      cellPx640 = v;
+      reply(200, "CAL_CELL_PX=" + String(v) + " (compile default)\n");
+      return;
+    }
+    if (v > 32) {
+      reply(400, "ERROR=v out of range (1..32 at 640 cols)\n");
+      return;
+    }
+    cellPx640 = v;
+    prefs.putInt("celpx", v);
+    reply(200, "CAL_CELL_PX=" + String(v) + " (saved)\n");
+    return;
+  }
+  String msg = "CAL_CELL_PX=" + String(cellPx640);
+  if (cellPx640 == CAL_CELL_PX) msg += " (compile default)";
+  msg += "\n";
+  reply(200, msg);
+}
+
+/*
+  Flash LED (GPIO4, AI-Thinker) on/off on demand - handy for aiming and
+  focusing, and for testing how illumination changes the decode.
+    /led            report current state
+    /led?on=1       on at full brightness (or ?on=1&level=0..255)
+    /led?on=0       off (returns the pin to the heartbeat blinker)
+  Manual control suspends the heartbeat blinker until turned off again.
+  NOTE: the LED points at the circle - with fixed exposure, extra light
+  shifts the band levels (check with /debug); turn it off for /pos.
+*/
+void handleLed() {
+  if (server.hasArg("on")) {
+    int on = server.arg("on").toInt();
+    if (on) {
+      int level = 255;
+      if (server.hasArg("level")) {
+        level = server.arg("level").toInt();
+        if (level < 0) level = 0;
+        if (level > 255) level = 255;
+      }
+      ledManual = level;
+      analogWrite(HEARTBEAT_LED_PIN, level);
+      reply(200, "LED=on level=" + String(level) + "\n");
+    } else {
+      ledManual = -1;
+      analogWrite(HEARTBEAT_LED_PIN, 0);
+      digitalWrite(HEARTBEAT_LED_PIN, LOW);
+      reply(200, "LED=off\n");
+    }
+    return;
+  }
+  reply(200, String("LED=") +
+         (ledManual > 0 ? String("on level=") + String(ledManual)
+                        : String("off")) + "\n");
+}
+
+/*
   Raw TCP throughput test: streams n bytes of 0x00, no camera involved.
   'time curl -o /dev/null http://<ip>/fill?n=300000' separates the radio
   link from everything else. lwip's send buffer is only 5744 bytes in the
@@ -724,6 +992,10 @@ void handleFill() {
   server.setContentLength((size_t)n);
   server.send(200, "application/octet-stream", "");
   server.client().setNoDelay(true);
+#if LWIP_STATS && TCP_STATS
+  u32_t xmit0 = stats_get()->tcp.xmit;
+#endif
+  unsigned long t0 = millis();
   size_t left = (size_t)n;
   while (left > 0) {
     size_t want = left < sizeof(zeros) ? left : sizeof(zeros);
@@ -731,8 +1003,16 @@ void handleFill() {
     if (got == 0) break;            /* client gone */
     left -= got;
   }
-  Serial.printf("[/fill] %lu of %ld bytes sent\n",
-                (unsigned long)((unsigned long)n - left), n);
+  unsigned long ms = millis() - t0;
+  unsigned long sent = (unsigned long)n - left;
+#if LWIP_STATS && TCP_STATS
+  Serial.printf("[/fill] %lu of %ld bytes in %lu ms (%lu kB/s) "
+                "tcp_retrans=%u\n", sent, n, ms,
+                ms > 0 ? sent / ms : sent, (unsigned)(stats_get()->tcp.xmit - xmit0));
+#else
+  Serial.printf("[/fill] %lu of %ld bytes in %lu ms (%lu kB/s)\n",
+                sent, n, ms, ms > 0 ? sent / ms : sent);
+#endif
 }
 
 /*
@@ -740,6 +1020,8 @@ void handleFill() {
   push; the frame2jpg() conversion (esp32-camera built-in) shrinks it 10-20x
   for aiming and focusing, with no pixformat switching -- /pos keeps decoding
   the same grayscale frames as always.
+  Optional quality: /jpg?q=30..95 (default 85). Lower q = smaller payload
+  = fewer TCP segments exposed to WiFi retransmission stalls.
 */
 void handleJpg() {
   if (!camReady) {
@@ -747,28 +1029,54 @@ void handleJpg() {
           String((unsigned)camErr, HEX) + "\n");
     return;
   }
+  unsigned long tGrab = millis();
   camera_fb_t* d = esp_camera_fb_get();
+  jpgGrabMs = millis() - tGrab;
   if (!d) {
     reply(503, "ERROR=grab failed\n");
     return;
   }
-  unsigned long t0 = millis();
+  int q = 85;
+  if (server.hasArg("q")) {
+    q = server.arg("q").toInt();
+    if (q < 30) q = 30;
+    if (q > 95) q = 95;
+  }
+  unsigned long tConv = millis();
   uint8_t* jpg = NULL;
   size_t jlen = 0;
-  bool ok = frame2jpg(d, 85, &jpg, &jlen);
+  bool ok = frame2jpg(d, q, &jpg, &jlen);
+  jpgConvMs = millis() - tConv;
   esp_camera_fb_return(d);
   if (!ok || !jpg) {
     reply(503, "ERROR=jpeg conversion failed\n");
     return;
   }
+#if LWIP_STATS && TCP_STATS
+  u32_t xmit0 = stats_get()->tcp.xmit;
+#endif
+  unsigned long tSend = millis();
   server.setContentLength(jlen);
   server.send(200, "image/jpeg", "");
   server.client().setNoDelay(true);
   server.client().write(jpg, jlen);
   free(jpg);
+  jpgSendMs = millis() - tSend;
+#if LWIP_STATS && TCP_STATS
+  u32_t retx = stats_get()->tcp.xmit - xmit0;
+#endif
   jpgLen = jlen;
-  jpgMs = millis() - t0;
-  Serial.printf("[/jpg] %u bytes in %lu ms\n", (unsigned)jpgLen, jpgMs);
+  jpgMs = millis() - tGrab;
+  jpgCount++;
+#if LWIP_STATS && TCP_STATS
+  Serial.printf("[/jpg] %u bytes q=%d: grab=%lu ms conv=%lu ms send=%lu ms "
+                "total=%lu ms tcp_retrans=%u\n", (unsigned)jpgLen, q,
+                jpgGrabMs, jpgConvMs, jpgSendMs, jpgMs, (unsigned)retx);
+#else
+  Serial.printf("[/jpg] %u bytes q=%d: grab=%lu ms conv=%lu ms send=%lu ms "
+                "total=%lu ms\n", (unsigned)jpgLen, q,
+                jpgGrabMs, jpgConvMs, jpgSendMs, jpgMs);
+#endif
 }
 
 /* Current frame as an 8-bit grayscale BMP, viewable in a browser. */
@@ -867,6 +1175,37 @@ void handleBmp() {
 
 void setup() {
   Serial.begin(115200);
+  /*
+    Flash LED off from the start (GPIO4 floats until pinned; it must
+    not add light to the fixed-exposure decode).
+  */
+  pinMode(HEARTBEAT_LED_PIN, OUTPUT);
+  digitalWrite(HEARTBEAT_LED_PIN, LOW);
+
+  /* Load the persisted cell-pitch calibration (default = the define). */
+  prefs.begin("circ", false);
+  cellPx640 = prefs.getInt("celpx", CAL_CELL_PX);
+  if (cellPx640 < 1 || cellPx640 > 32) cellPx640 = CAL_CELL_PX;
+  VLOG("[nvs] CAL_CELL_PX=%d\n", cellPx640);
+  VLOG("=== esp32cam_circle boot: axis=%s verbose-serial=%d ===\n",
+       (CIRCLE_AXIS == AXIS_HA) ? "HA" : "DEC", VERBOSE_SERIAL);
+
+  /*
+    WiFi event logging: disconnects with reason code are the first thing
+    to check when pings go missing.
+  */
+  WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
+    if (event == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
+      VLOG("[wifi] STA connected\n");
+    } else if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+      wifiDisc++;
+      VLOG("[wifi] STA DISCONNECTED reason=%d\n",
+           info.wifi_sta_disconnected.reason);
+    } else if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
+      VLOG("[wifi] GOT_IP %s rssi=%d\n",
+           WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    }
+  });
 
   WiFi.mode(WIFI_STA);
   /*
@@ -889,35 +1228,78 @@ void setup() {
     }
   }
   WiFi.begin(WIFI_SSID, WIFI_PASS);
+  VLOG("[wifi] begin: ssid=%s\n", WIFI_SSID);
   Serial.print("connecting");
+  unsigned long tConn = millis();
   while (WiFi.status() != WL_CONNECTED) {
     delay(250);
     Serial.print(".");
+    if ((millis() - tConn) % 10000UL < 250) {
+      VLOG("[wifi] still connecting after %lu s (status=%d)\n",
+           (millis() - tConn) / 1000, WiFi.status());
+    }
   }
   Serial.printf("\nIP: %s\n", WiFi.localIP().toString().c_str());
+  VLOG("[wifi] connected in %lu s, rssi=%d dBm, channel=%d\n",
+       (millis() - tConn) / 1000, WiFi.RSSI(), WiFi.channel());
 
-  server.on("/pos", HTTP_GET, handlePos);
-  server.on("/raw", HTTP_GET, handleRaw);
-  server.on("/debug", HTTP_GET, handleDebug);
-  server.on("/bmp", HTTP_GET, handleBmp);
-  server.on("/jpg", HTTP_GET, handleJpg);
-  server.on("/bench", HTTP_GET, handleBench);
-  server.on("/fill", HTTP_GET, handleFill);
-  server.on("/init", HTTP_GET, handleReinit);
+  ROUTE("/pos", handlePos);
+  ROUTE("/raw", handleRaw);
+  ROUTE("/debug", handleDebug);
+  ROUTE("/bmp", handleBmp);
+  ROUTE("/jpg", handleJpg);
+  ROUTE("/bench", handleBench);
+  ROUTE("/fill", handleFill);
+  ROUTE("/led", handleLed);
+  ROUTE("/celpx", handleCellPx);
+  ROUTE("/init", handleReinit);
   server.begin();
-  Serial.println("web server up, initializing camera");
+  VLOG("[http] web server up on port 80, initializing camera\n");
 
   cameraInit();
+  VLOG("=== setup done, entering loop ===\n");
 }
 
 void loop() {
+  /*
+    Stall detector: any blocking operation (slow handler, wedged client,
+    starved task) shows up as a long gap between loop() iterations. The
+    Arduino WebServer is single-threaded: while a handler runs, pings
+    still work (lwip runs in its own task) but every OTHER http request
+    queues behind it.
+  */
+  static unsigned long lastIter = 0;
+  unsigned long now = millis();
+  if (lastIter != 0) {
+    unsigned long gap = now - lastIter;
+    if (gap > 250) {
+      loopStalls++;
+      if (gap > maxLoopGapMs) maxLoopGapMs = gap;
+      VLOG("[loop] STALL: %lu ms since previous iteration\n", gap);
+    }
+  }
+  lastIter = now;
+
   server.handleClient();
+
+#if HEARTBEAT_LOG_MS > 0
+  static unsigned long lastBeat = 0;
+  if (now - lastBeat >= HEARTBEAT_LOG_MS) {
+    lastBeat = now;
+    VLOG("[beat] up=%lus heap=%u psram_free=%u rssi=%ddBm wifi=%d "
+         "disc=%lu stalls=%lu max_gap=%lums pos=%lu/%lu jpg=%lu\n",
+         millis() / 1000, (unsigned)ESP.getFreeHeap(),
+         (unsigned)ESP.getFreePsram(), WiFi.RSSI(), WiFi.status(),
+         wifiDisc, loopStalls, maxLoopGapMs, posCount, posFailCount,
+         jpgCount);
+  }
+#endif
 
 #if HEARTBEAT_LED_MS > 0
   static unsigned long lastBlink = 0;
   static bool ledOn = false;
   unsigned long now = millis();
-  if (now - lastBlink >= HEARTBEAT_LED_MS) {
+  if (ledManual < 0 && now - lastBlink >= HEARTBEAT_LED_MS) {
     lastBlink = now;
     ledOn = !ledOn;
     digitalWrite(HEARTBEAT_LED_PIN, ledOn);
