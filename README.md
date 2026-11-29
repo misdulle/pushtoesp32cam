@@ -252,6 +252,11 @@ numbers that matter for fixing it:
   with `?all=1` sweeps the whole ladder. `fps_max` is the continuous
   rate; the working default is SVGA (800x600, ~5.6 fps measured on the
   OV3660 - the biggest image meeting the 5 fps target).
+- `GET /flip` -> sensor orientation: `?v=1` fixes an upside-down
+  (vertically mirrored) `/jpg` - common on OV3660 modules; `?h=1`
+  mirrors horizontally; both persisted (NVS) and re-applied on
+  every (re)init. Prefer this over `CIRCLE_FINE_FLIP`/`CIRCLE_STRIP_FLIP`
+  so the image matches the painted geometry.
 - `GET /celpx` -> runtime `CAL_CELL_PX` adjustment without re-flashing:
   no arguments reports the current value, `?v=N` sets it (1..32, at the
   640-column reference; effective pitch = N x frame_width/640 px) and
@@ -355,7 +360,10 @@ Requirements and knobs:
   reading silently degrades to coarse (`FINE=0`) - by design.
 - `CIRCLE_FINE_FLIP`: set to 1 if codes increase UPWARD in the frame
   (default 0 = codes increase downward, as painted and as in the test
-  targets). Check the `DELTA` sign against a known slew.
+  targets). Check the `DELTA` sign against a known slew. If `/jpg`
+  looks flipped upside down, fix the sensor first with `/flip?v=1`
+  (a vertical flip is what inverts the sweep direction / DELTA sign);
+  only use `CIRCLE_FINE_FLIP` if you want to keep the flipped image.
 - Exposure matters more than for the coarse code: the pointer line is
   1-2 px tall, so it needs real contrast (`/debug` band stats, dark
   well under ~100).

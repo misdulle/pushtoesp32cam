@@ -212,6 +212,16 @@ unsigned long fineCount = 0;
 unsigned long fineMiss = 0;
 float lastFineDelta = NAN;
 bool fineSeen = false;
+/*
+  Sensor orientation (GET /flip, NVS-persisted). Some OV3660 modules
+  scan bottom-up: /jpg looks flipped upside down (mirrored, NOT
+  rotated 180 deg). A vertical flip inverts the Y direction, i.e. the
+  direction codes sweep and the fine-reading DELTA sign -- correct it
+  at the sensor so the painted geometry (codes increasing downward,
+  CIRCLE_FINE_FLIP 0) holds as in the test targets.
+*/
+int sensorVflip = 0;
+int sensorHmirror = 0;
 unsigned long lastGetMs = 0;
 unsigned long lastDecodeMs = 0;
 unsigned long wifiDisc = 0;
@@ -789,6 +799,9 @@ esp_err_t cameraInit() {
     s->set_awb_gain(s, 0);
     s->set_wb_mode(s, 0);
     s->set_special_effect(s, 0);
+    /* Orientation correction (see /flip); defaults match the artwork. */
+    s->set_vflip(s, sensorVflip);
+    s->set_hmirror(s, sensorHmirror);
   }
   if (!camReady) {
     Serial.printf("camera init failed 0x%x (try %lu)\n", err, camInitCount);
@@ -836,6 +849,8 @@ void handleDebug() {
   msg += "celpx=" + String(cellPx640) +
          (cellPx640 == CAL_CELL_PX ? String(" (default)") : String("")) +
          "\n";
+  msg += "vflip=" + String(sensorVflip) + " hmirror=" +
+         String(sensorHmirror) + "\n";
   msg += "fine=" + String(fineCount) + "/" + String(fineMiss) +
          " last_delta=";
   msg += fineSeen ? String(lastFineDelta, 3) : String("none");
@@ -1048,6 +1063,48 @@ void handleBench() {
   v*W/640 px. Use /raw + /pos error messages to iterate, /debug to see
   the current value.
 */
+/*
+  Sensor orientation: GET /flip reports, ?v=0|1 sets vflip,
+  ?h=0|1 sets hmirror (both can be combined; NVS-persisted, applied on
+  every (re)init). Use ?v=1 when /jpg shows the scene flipped upside
+  down (a vertical mirror, common on OV3660 modules) -- that also
+  restores the expected sweep direction and DELTA sign.
+*/
+void handleFlip() {
+  bool changed = false;
+  if (server.hasArg("v")) {
+    int v = server.arg("v").toInt();
+    if (v != 0 && v != 1) {
+      reply(400, "ERROR=v must be 0 or 1\n");
+      return;
+    }
+    sensorVflip = v;
+    prefs.putInt("vflip", v);
+    changed = true;
+  }
+  if (server.hasArg("h")) {
+    int v = server.arg("h").toInt();
+    if (v != 0 && v != 1) {
+      reply(400, "ERROR=h must be 0 or 1\n");
+      return;
+    }
+    sensorHmirror = v;
+    prefs.putInt("hmirror", v);
+    changed = true;
+  }
+  if (changed && camReady) {
+    sensor_t* s = esp_camera_sensor_get();
+    if (s) {
+      s->set_vflip(s, sensorVflip);
+      s->set_hmirror(s, sensorHmirror);
+    }
+  }
+  String msg = "VFLIP=" + String(sensorVflip);
+  msg += "\nHMIRROR=" + String(sensorHmirror);
+  msg += changed ? "\n(saved)\n" : "\n";
+  reply(200, msg);
+}
+
 void handleCellPx() {
   if (server.hasArg("v")) {
     int v = server.arg("v").toInt();
@@ -1319,7 +1376,12 @@ void setup() {
   prefs.begin("circ", false);
   cellPx640 = prefs.getInt("celpx", CAL_CELL_PX);
   if (cellPx640 < 1 || cellPx640 > 32) cellPx640 = CAL_CELL_PX;
-  VLOG("[nvs] CAL_CELL_PX=%d\n", cellPx640);
+  sensorVflip = prefs.getInt("vflip", 0);
+  sensorHmirror = prefs.getInt("hmirror", 0);
+  if (sensorVflip != 0 && sensorVflip != 1) sensorVflip = 0;
+  if (sensorHmirror != 0 && sensorHmirror != 1) sensorHmirror = 0;
+  VLOG("[nvs] CAL_CELL_PX=%d vflip=%d hmirror=%d\n",
+       cellPx640, sensorVflip, sensorHmirror);
   VLOG("=== esp32cam_circle boot: axis=%s verbose-serial=%d ===\n",
        (CIRCLE_AXIS == AXIS_HA) ? "HA" : "DEC", VERBOSE_SERIAL);
 
@@ -1385,6 +1447,7 @@ void setup() {
   ROUTE("/fill", handleFill);
   ROUTE("/led", handleLed);
   ROUTE("/celpx", handleCellPx);
+  ROUTE("/flip", handleFlip);
   ROUTE("/init", handleReinit);
   server.begin();
   VLOG("[http] web server up on port 80, initializing camera\n");
