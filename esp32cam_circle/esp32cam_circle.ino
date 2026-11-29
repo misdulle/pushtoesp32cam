@@ -307,6 +307,25 @@ float angleFromCode(int n) {
   return -90.0f + n * 0.5f;
 }
 
+/*
+  Human-readable axis value: HH:MM.xxxx hours (HA) or DD:MM.xxxx
+  degrees (DEC). For the VALUE_HM= reply line and the serial logs;
+  VALUE= itself stays decimal for the machine consumers.
+*/
+String fmtHM(float v) {
+  bool neg = v < 0;
+  float a = neg ? -v : v;
+  int units = (int)a;
+  float mins = (a - units) * 60.0f;
+  if (mins >= 59.9995f) {          /* rounding must not give MM=60 */
+    units++;
+    mins = 0.0f;
+  }
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%s%02d:%07.4f", neg ? "-" : "", units, mins);
+  return String(buf);
+}
+
 uint16_t grayToBinary(uint16_t g) {
   uint16_t b = g;
   b ^= (b >> 8);
@@ -681,10 +700,11 @@ bool decodeCircle(int* code_out, float* delta_out) {
   unsigned long t1 = millis();
   bool ok = decodeFb(fb, code_out, delta_out);
   lastDecodeMs = millis() - t1;
-  VLOG("[decode] get=%lu ms decode=%lu ms ok=%d code=%d delta=%s\n",
+  VLOG("[decode] get=%lu ms decode=%lu ms ok=%d code=%d delta=%s value=%s\n",
        lastGetMs, lastDecodeMs, (int)ok, ok ? *code_out : -1,
        ok && delta_out && !isnan(*delta_out) ?
-       String(*delta_out, 3).c_str() : "none");
+       String(*delta_out, 3).c_str() : "none",
+       ok ? fmtHM(angleFromCode(*code_out)).c_str() : "-");
   if (ok && delta_out && isnan(*delta_out) && fineErr[0]) {
     VLOG("[decode] fine: %s\n", fineErr);
   }
@@ -763,6 +783,7 @@ void handlePos() {
   msg += fine ? String(delta, 5) : String("none");
   msg += "\nVALUE=";
   msg += String(value, 5);
+  msg += "\nVALUE_HM=" + fmtHM(value);   /* human-readable HH:MM.xxxx */
   msg += "\nFINE=" + String(fine ? 1 : 0);
   if (!fine && fineErr[0]) {
     msg += "\nFINE_ERR=";

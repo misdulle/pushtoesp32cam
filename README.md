@@ -203,10 +203,13 @@ Endpoints:
 
 - `GET /pos` -> `AXIS=HA|DEC`, `CODE=<decoded index>`,
   `DELTA=<pointer offset from the strip centre, in 5-min sectors, or
-  'none'>`, `VALUE=<HA hours | DEC degrees>`, `FINE=<1|0>`
+  'none'>`, `VALUE=<HA hours | DEC degrees>`,
+  `VALUE_HM=<same value, human-readable HH:MM.xxxx (HA hours) /
+  DD:MM.xxxx (DEC degrees)>`, `FINE=<1|0>`
   (HTTP 503 with `ERROR=<stage-specific reason>` on failure - see
   below). With `FINE=1` the VALUE is pointer-refined (see "Fine
-  reading"); `DELTA=` reports the measured offset either way.
+  reading"); `DELTA=` reports the measured offset either way. Parse
+  `VALUE=` (decimal); `VALUE_HM=` is for humans.
 - `GET /raw` -> just the decoded index, for calibration.
 
 The 503 `ERROR=` reason names the failed pipeline stage, with the
