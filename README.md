@@ -47,8 +47,9 @@ side by side, plus the fixed pointer (all from geometry.svg):
 | code strip (27 cells) | 14.215 mm | 0.5265 mm/cell, centered on its 5-min mark |
 | code zone | 16.13 mm | strip inset 1.43 mm from its inner edge |
 | gap | 0.60 mm | pattern end to graduation zone |
-| graduation zone | 4.93 mm | 5-min marks span it (4.85 mm), 1-min marks 58% (2.84 mm) |
-| pointer zone (static) | 4.56 mm | pointer starts at the rim |
+| graduation zone | 4.93 mm | long 5-min ticks ~0.66 x D (D = 7.4 mm), short 1-min ticks ~D/3 |
+| VSEP (vertical separator) | ~0.3 mm line | separates the mobile part from the fixed part |
+| pointer zone (fixed) | 4.56 mm | pointer runs from VSEP to the right frame border |
 | **FOV radial total** | **25.7 mm** | mobile 21.2 + pointer 4.6 |
 
 Tangentially the FOV covers ~2.4 sectors (18 mm at the sketch scale).
@@ -58,16 +59,17 @@ The 1-min marks sit at the fifths between consecutive 5-min marks
 - LEFT radial band: the code strips. They stack vertically, one per
   5-min graduation, each ALIGNED with its long (5-min) mark: same
   height -- the codes only put a number on that mark.
-- RIGHT radial band: the graduated marks, anchored at the rim: long
-  (5-min, at each strip's height) and short (1-min, at the fifths
-  between).
+- RIGHT radial band: the graduated marks, anchored at VSEP and
+  extending toward the codes: long (5-min, at each strip's height,
+  ~0.66 x D -- always more than half the code pitch) and short
+  (1-min, at the fifths between, ~D/3).
+- VSEP: a drawn vertical separator line between the mobile part (codes
+  + graduations) and the fixed part.
 - Fixed part: a single thin pointer line, HORIZONTAL (parallel to the
   marks), at a fixed height near mid-FOV. It does NOT extend throughout
-  the FOV: it ends on its left-hand side where the graduation tics
-  start (on their right-hand side, at the rim -- the marks' anchored
-  right ends) and extends rightward across the 4.56 mm pointer zone
-  only; it never crosses the tic band or the code band. The full
-  accuracy comes from
+  the FOV: it runs from the right frame border all the way LEFT to
+  VSEP and stops there; it never crosses the tic band or the code
+  band. The full accuracy comes from
   interpolating the pointer height between the graduated lines; the
   code just identifies the 5-min line it crosses.
 
@@ -199,9 +201,15 @@ payload with `/jpg?q=50` while debugging.
 
 Endpoints:
 
-- `GET /pos` -> `AXIS=HA|DEC`, `CODE=<decoded index>`, `VALUE=<HA hours | DEC degrees>`
+- `GET /pos` -> `AXIS=HA|DEC`, `CODE=<decoded index>`,
+  `DELTA=<pointer offset from the strip centre, in 5-min sectors, or
+  'none'>`, `VALUE=<HA hours | DEC degrees>`,
+  `VALUE_HM=<same value, human-readable HH:MM.xxxx (HA hours) /
+  DD:MM.xxxx (DEC degrees)>`, `FINE=<1|0>`
   (HTTP 503 with `ERROR=<stage-specific reason>` on failure - see
-  below).
+  below). With `FINE=1` the VALUE is pointer-refined (see "Fine
+  reading"); `DELTA=` reports the measured offset either way. Parse
+  `VALUE=` (decimal); `VALUE_HM=` is for humans.
 - `GET /raw` -> just the decoded index, for calibration.
 
 The 503 `ERROR=` reason names the failed pipeline stage, with the
@@ -249,6 +257,16 @@ numbers that matter for fixing it:
   with `?all=1` sweeps the whole ladder. `fps_max` is the continuous
   rate; the working default is SVGA (800x600, ~5.6 fps measured on the
   OV3660 - the biggest image meeting the 5 fps target).
+- `GET /finecal` -> pointer-zone processing knobs (see "Fine
+  reading"): `?thr=N` manual zone threshold (0 = auto Otsu), `?cov=F`
+  min row coverage, `?thin=F` thin-run limit, `?default=1` restores;
+  all NVS-persisted. For tuning the engraved-brass band against real
+  images without reflashing.
+- `GET /flip` -> sensor orientation: `?v=1` fixes an upside-down
+  (vertically mirrored) `/jpg` - common on OV3660 modules; `?h=1`
+  mirrors horizontally; both persisted (NVS) and re-applied on
+  every (re)init. Prefer this over `CIRCLE_FINE_FLIP`/`CIRCLE_STRIP_FLIP`
+  so the image matches the painted geometry.
 - `GET /celpx` -> runtime `CAL_CELL_PX` adjustment without re-flashing:
   no arguments reports the current value, `?v=N` sets it (1..32, at the
   640-column reference; effective pitch = N x frame_width/640 px) and
@@ -318,6 +336,103 @@ Calibration knobs at the top of the sketch:
 The sketch intentionally serves fresh captures on request (no streaming).
 Averaging over the strip's columns gives roughly log2(cols) bits of
 noise immunity per pixel.
+
+### Fine reading (sub-5-min resolution)
+
+The coarse code only says which 5-min (HA) / 0.5-deg (DEC) sector the
+pointer is in. The full resolution comes from measuring WHERE the
+fixed pointer line sits inside that sector: after the code decodes,
+the sketch scans the POINTER ZONE (the columns from just right of the
+VSEP line to the RIGHT FRAME BORDER -- `POINTER_COL_START 545` at the
+640-column reference, scaled by width/640 like the rest; the pointer
+runs from VSEP to the border, so it is the only ink there) with its
+OWN threshold -- an Otsu over the zone's own pixels, NOT the
+strip-column threshold, because the codes are printed (predictable
+contrast) while the graduations and pointer are engraved on brass
+(different background/contrast). If that still misbehaves on real
+brass images, `GET /finecal` tunes it live (NVS-persisted, no
+reflash):
+
+- `?thr=N` - manual pointer-zone threshold (0 = auto Otsu, default)
+- `?cov=F` - min dark coverage fraction of the zone's columns for a
+  pointer row (default 0.70); lower it (e.g. 0.5) for a faint
+  engraved pointer
+- `?thin=F` - max run height in cells that still counts as the thin
+  pointer (default 0.70 = the strip filter); raise it if the engraved
+  line renders thicker
+- `?default=1` - restore all three
+
+It then finds the thin
+dark run (thinner than 0.7 cell, so strips never qualify) nearest
+mid-height -- the pointer is mounted there -- and converts its height
+offset from the decoded strip's centre into sectors using the MEASURED
+cell pitch (`marker/12 x 14.056` cells per 5-min step):
+
+```
+delta = (pointerY - stripCenterY) / (pitch * 14.056)   # in 5-min sectors
+VALUE = (code + delta) * 5/60 h  (HA, wrapped to 0..24) | -90 + (code + delta)*0.5 deg (DEC)
+```
+
+The offset is trusted only within +/-0.55 sectors; outside that (or if
+no thin run is found) `VALUE` stays the coarse strip value and
+`FINE=0`. When `FINE=0`, `/pos` also answers with a `FINE_ERR=` line
+naming the exact fine stage that failed, with the numbers to fix it:
+
+- `pointer zone col X..Y out of frame WxH - full-anatomy framing
+  (CAL~13) needed for fine` - the pointer zone lies outside the
+  frame (close framing): coarse by design until you reframe/`/celpx`.
+- `pointer zone cols X..Y: max_cov=a/b need=c thr=d - pointer too
+  faint (exposure?) or not over the zone (/finecal cov=/thr=)` - no
+  row of the zone is dark enough: raise exposure, check the pointer
+  actually crosses the zone in `/jpg`, or retune with `/finecal`.
+- `pointer zone: too few dark px (a/b thr=c) - pointer not over the
+  zone or contrast too low (/finecal?thr=)` - the zone's own
+  threshold found almost no ink (<0.2%): very low contrast engraved
+  pointer - try a manual `/finecal?thr=`.
+- `pointer zone: dark runs but none thin (thin_max=.. rejected_up_to=..
+  thin_limit=..) - zone covers strips/marks or pointer merged into a
+  run (/finecal thin=)` - something thicker than a pointer line is in
+  the zone (framing shifted: strips or marks reaching past the rim),
+  or the pointer smeared into a strip-height blob (focus/exposure).
+- `pointer offset D sectors out of range (ptrY=.. stripY=..
+  sectorPx=..)` - the pointer was measured but sits ~half a sector
+  from the decoded strip's centre: wrong strip decoded, geometry
+  scaled wrong (SECTOR_CELLS/CAL_CELL_PX), or a direction issue -
+  check `/debug` `dir=` (auto-learned; `unknown` = no second strip
+  decoded yet).
+
+One 5-min sector is 7.4 mm; if the pointer is located to
+~0.2 px at ~13 px/cell, the fine resolution is ~0.05 sector = ~15
+arcsec of HA - about 20x the coarse step.
+
+Requirements and knobs:
+
+- The pointer zone must be inside the frame: full-anatomy 4:3 framing
+  (`CAL_CELL_PX` ~13 via `/celpx?v=13`, `STRIP_COL_*` ~35..395). At
+  the close framing (CAL 19) the zone falls outside the frame and
+  reading silently degrades to coarse (`FINE=0`) - by design.
+- Direction: learned AUTOMATICALLY from the second strip in view --
+  the FOV spans ~2.66 sectors, so a neighbouring code is almost
+  always visible; decoding it tells whether codes advance downward
+  (+Y) or upward, and the fine correction follows (sticky in RAM,
+  re-confirmed nearly every frame; costs ~1-2 ms of the ~180 ms
+  frame). `/debug` shows the learned direction as
+  `fine=<hits>/<misses> dir=+1|-1|unknown last_delta=..`. The
+  `CIRCLE_FINE_FLIP` flag remains only as a FALLBACK for the rare
+  framing where no second strip ever decodes (set 1 if codes increase
+  UPWARD in the frame; default 0 = downward, as painted and as in the
+  test targets). If `/jpg` looks flipped upside down, fix the sensor
+  first with `/flip?v=1` (a vertical flip is what inverts the sweep
+  direction / DELTA sign).
+- Exposure matters more than for the coarse code: the pointer line is
+  1-2 px tall, so it needs real contrast (`/debug` band stats, dark
+  well under ~100).
+- `/debug` reports `fine=<hits>/<misses> last_delta=<last offset>` and
+  `fine_err=<last reason>` to verify it engages; `/bench` prints
+  `fine=` when it measures one; the serial log prints the reason on
+  every coarse fallback.
+- Consumers only parsing `VALUE` (push_to.py, the INDI driver) get the
+  fine value with no changes; `/raw` stays code-only.
 
 ## Host console
 
@@ -506,7 +621,13 @@ target:
 python3 devtools/make_test_image.py --codes 25 150          # HA codes
 python3 devtools/make_test_image.py --codes 90 --axis dec
 python3 devtools/make_test_image.py --codes 0 287 --noise 60  # robustness
+python3 devtools/make_test_image.py --codes 25 --pointer-shift 12  # fine reading
 ```
+
+The generator's self-check also verifies the fine reading: it measures
+the pointer's offset from the strip centre in sectors and compares it
+to the ground-truth pointer position (`--pointer-shift N` moves the
+pointer N rows off mid-height to sweep the sector).
 
 Output is an 8-bit grayscale BMP (same format as `GET /bmp`). Every
 image is self-checked before it is written: a Python mirror of the
@@ -633,9 +754,11 @@ python3 devtools/make_test_target_svg.py --wrap 360         # DEC neighbour code
 
 ## Next steps
 
-- Fine reading: overlay detection of the original long/short
-  graduation marks inside the code cell currently under the crosshair,
-  weighted centroid -> sub-cell interpolation (5 min -> arcseconds-ish).
+- Fine reading: done (`DELTA=`/`FINE=` in `/pos`; see the "Fine
+  reading" section). The correction direction is auto-learned from
+  the second strip in view (`/debug` `dir=`); `CIRCLE_FINE_FLIP` is
+  only a fallback - verify against a known slew and set it only if
+  the FOV never shows two strips.
 - Band artwork generator for the code band: done
   (`make_code_strips_svg.py`, see "Printable code strips"); the
   graduation-mark band is the existing instrument artwork.

@@ -24,7 +24,10 @@
 
       AXIS=HA|DEC
       CODE=<decoded Gray index, 0..287 or 0..359>
-      VALUE=<HA hours | DEC degrees>
+      DELTA=<pointer offset from the strip centre, in 5-min sectors,
+             or 'none' if the pointer was not measured>
+      VALUE=<HA hours | DEC degrees> (fine when FINE=1, else coarse)
+      FINE=<1 if VALUE uses the pointer offset, 0 for the coarse value>
 
   Band geometry (strip-column range, expected cell pitch in pixels)
   depends on camera-to-circle distance: calibrate CAL_CELL_PX and
@@ -102,15 +105,16 @@
   out along X ([2 lead][12 marker][1 gap][9 Gray, MSB at the strip's
   left/inner end][3 tail]) = 14.2 mm, 2.0 mm tall tangentially
   (~3.9 cells), centered on its 5-min mark (one strip per 7.4 mm).
-  The strips live in a radial band on the LEFT of the FOV; the
-  graduated marks (1-min = 2.84 mm long, 5-min = 4.85 mm, anchored at
-  the rim) sit in a separate band to their RIGHT (4.93 mm deep). The
-  fixed pointer line runs parallel to the marks (horizontal) at a
-  fixed height near mid-FOV; it ends on its left where the graduation
-  tics start (at the rim, the marks' anchored right ends) and extends
-  4.56 mm to the right across the pointer zone -- it never crosses the
-  tic band or the code band; the decoder reads the strip closest to
-  that height.
+  The strips live in a radial band on the LEFT of the FOV; a drawn
+  VERTICAL SEPARATOR LINE (VSEP, ~0.3 mm) separates the mobile part
+  (codes + graduations) from the fixed part. The graduation ticks
+  extend LEFTWARD from VSEP: long = 5-min ticks at each strip's
+  height (~0.66 of the 5-min spacing D -- always more than D/2),
+  short = 1-min ticks at the fifths (~D/3). The fixed pointer line
+  runs parallel to the marks (horizontal) at a fixed height near
+  mid-FOV, from the RIGHT FRAME BORDER all the way LEFT to VSEP -- it
+  never crosses the tic band or the code band; the decoder reads the
+  strip closest to that height.
 
   CAL_CELL_PX     radial cell pitch in px at 640 columns (VGA-
                   calibrated; scaled by width/640). Default 19 = the
@@ -134,12 +138,66 @@
   CIRCLE_STRIP_FLIP  set to 1 if the data cells read opposite to the
                   painted order (window 0 = MSB = the data cell
                   nearest the marker by default).
+
+  Fine reading: beyond the coarse whole-strip code (5-min / 0.5-deg
+  resolution), the sketch measures the fixed pointer line's height
+  inside the pointer zone (right of the rim; the only ink there) and
+  refines VALUE by the pointer-vs-strip-centre offset, in sectors
+  (5-min steps). Needs the pointer zone inside the frame, i.e. the
+  full-anatomy framing (CAL_CELL_PX ~13); at the close framing the
+  zone falls outside the frame and VALUE silently degrades to the
+  coarse value (FINE=0 in /pos).
+  POINTER_COL_START  first column of the pointer-zone scan, at the
+                  640-column reference, scaled like the rest; the
+                  scan runs from there to the RIGHT FRAME BORDER (the
+                  pointer extends from VSEP to the border, so it is
+                  the only ink in that band). Default 545 sits just
+                  right of the VSEP line (rim/VSEP at 529 in the
+                  full-anatomy framing at CAL ~13; VSEP ~0.3 mm =
+                  ~8 px there). At the close framing the column falls
+                  outside the frame and fine reading automatically
+                  falls back to coarse (FINE=0 in /pos).
+  SECTOR_CELLS    5-min spacing in cells (7.4 / 0.5265 mm): converts
+                  the measured pointer-to-strip-centre offset in px
+                  to sectors.
+  CIRCLE_FINE_FLIP  FALLBACK only: the fine-correction direction is
+                  normally learned automatically from the second code
+                  strip in view (sticky in RAM, see autoDir in
+                  decodeFb; /debug reports it as fine dir=). Set this
+                  to 1 if codes increase UPWARD in the frame and the
+                  FOV rarely shows two strips at once (default 0:
+                  codes increase downward, as painted and as in the
+                  test targets).
 */
 #define CAL_CELL_PX 19
 #define STRIP_COL_START 50
 #define STRIP_COL_END 580
+#define SECTOR_CELLS 14.056f
+#ifndef POINTER_COL_START
+#define POINTER_COL_START 545
+#endif
 #ifndef CIRCLE_STRIP_FLIP
 #define CIRCLE_STRIP_FLIP 0
+#endif
+#ifndef CIRCLE_FINE_FLIP
+#define CIRCLE_FINE_FLIP 0
+#endif
+/*
+  Fine-reading processing parameters for the pointer zone. The codes
+  are PRINTED (high contrast, predictable) but the graduations and the
+  pointer are ENGRAVED on brass - contrast and background level can
+  differ, so the pointer zone gets its own threshold and its own
+  knobs. All three are runtime-tunable (and NVS-persisted) via
+  GET /finecal: ?cov=F (min dark coverage fraction of the zone's
+  columns for a pointer row), ?thin=F (max run height in cells for the
+  pointer to count as thin), ?thr=N (manual zone threshold, 0 = auto
+  Otsu over the zone's own pixels), ?default=1 restores these.
+*/
+#ifndef POINTER_COV_FRAC
+#define POINTER_COV_FRAC 0.70f
+#endif
+#ifndef POINTER_THIN_FRAC
+#define POINTER_THIN_FRAC 0.70f
 #endif
 
 const char* WIFI_SSID = "your-ssid";
@@ -173,6 +231,26 @@ unsigned long jpgSendMs = 0;
 unsigned long jpgCount = 0;
 unsigned long posCount = 0;
 unsigned long posFailCount = 0;
+/* Fine-reading stats (/pos only, so /bench sweeps don't pollute them). */
+unsigned long fineCount = 0;
+unsigned long fineMiss = 0;
+float lastFineDelta = NAN;
+bool fineSeen = false;
+/*
+  Sensor orientation (GET /flip, NVS-persisted). Some OV3660 modules
+  scan bottom-up: /jpg looks flipped upside down (mirrored, NOT
+  rotated 180 deg). A vertical flip inverts the Y direction, i.e. the
+  direction codes sweep and the fine-reading DELTA sign -- correct it
+  at the sensor so the painted geometry (codes increasing downward,
+  CIRCLE_FINE_FLIP 0) holds as in the test targets.
+*/
+int sensorVflip = 0;
+int sensorHmirror = 0;
+/* Pointer-zone processing parameters (GET /finecal, NVS-persisted). */
+float pzCovFrac = POINTER_COV_FRAC;
+float pzThinFrac = POINTER_THIN_FRAC;
+int pzThrOverride = 0;     /* 0 = auto: Otsu over the zone's pixels */
+int lastPzThr = -1;
 unsigned long lastGetMs = 0;
 unsigned long lastDecodeMs = 0;
 unsigned long wifiDisc = 0;
@@ -255,6 +333,25 @@ float angleFromCode(int n) {
   return -90.0f + n * 0.5f;
 }
 
+/*
+  Human-readable axis value: HH:MM.xxxx hours (HA) or DD:MM.xxxx
+  degrees (DEC). For the VALUE_HM= reply line and the serial logs;
+  VALUE= itself stays decimal for the machine consumers.
+*/
+String fmtHM(float v) {
+  bool neg = v < 0;
+  float a = neg ? -v : v;
+  int units = (int)a;
+  float mins = (a - units) * 60.0f;
+  if (mins >= 59.9995f) {          /* rounding must not give MM=60 */
+    units++;
+    mins = 0.0f;
+  }
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%s%02d:%07.4f", neg ? "-" : "", units, mins);
+  return String(buf);
+}
+
 uint16_t grayToBinary(uint16_t g) {
   uint16_t b = g;
   b ^= (b >> 8);
@@ -329,8 +426,112 @@ int findWidestDarkRun(const uint8_t* v, int len, uint8_t thr, int* width_out) {
   run / data windows. push_to.py shows it verbatim.
 */
 char decodeErr[112];
+/*
+  Last fine-reading failure reason (cleared on fine success). Shown as
+  a FINE_ERR= line in /pos when FINE=0 and in /debug; /pos consumers
+  ignore unknown lines (they scan for VALUE=), so it is safe to add.
+*/
+char fineErr[128];
+/*
+  Fine-correction direction relative to the coarse code, learned from
+  the second strip in view (see decodeFb): +1 = codes advance downward
+  along +Y, -1 = upward, 0 = not determined yet. Sticky across frames.
+*/
+int autoDir = 0;
 
-bool decodeFb(camera_fb_t* fb, int* code_out) {
+/*
+  Decode the code strip occupying rows y0..y1 (exclusive) of the frame
+  with the radial profile pipeline: average the strip's rows -> Otsu ->
+  widest dark run (the 12-cell marker, 11..13-cell guard) -> 9 fixed
+  windows after the gap -> Gray. Returns the code (0..2^N_BITS-1) or
+  -1; *pitch_out (when non-NULL) gets the measured cell pitch in px.
+  quiet=1 for the secondary-strip direction probe: clipped strips at
+  the frame edge fail often and must not touch decodeErr.
+*/
+int decodeStripCode(camera_fb_t* fb, int cStart, int cEnd,
+                    int y0, int y1, int cellPx, int quiet,
+                    float* pitch_out) {
+  const int w = fb->width;
+  const int profLen = cEnd - cStart;
+  const int sr = y1 - y0;
+  static uint32_t hist[256];
+  static uint8_t prof[1600];
+  for (int x = 0; x < profLen; x++) {
+    unsigned long acc = 0;
+    for (int y = 0; y < sr; y++) {
+      acc += fb->buf[(size_t)(y0 + y) * w + cStart + x];
+    }
+    prof[x] = (uint8_t)(acc / sr);
+  }
+  memset(hist, 0, sizeof(hist));
+  for (int x = 0; x < profLen; x++) hist[prof[x]]++;
+  int thr = otsuThreshold(hist, profLen);
+  float darkSum = 0.0f;
+  long darkCnt = 0;
+  float whiteSum = 0.0f;
+  long whiteCnt = 0;
+  for (int v = 0; v < 256; v++) {
+    if (!hist[v]) continue;
+    if (v <= thr) {
+      darkSum += (float)v * hist[v];
+      darkCnt += hist[v];
+    } else {
+      whiteSum += (float)v * hist[v];
+      whiteCnt += hist[v];
+    }
+  }
+  float bitThr = thr;
+  if (darkCnt > 0 && whiteCnt > 0) {
+    bitThr = 0.5f * (darkSum / darkCnt + whiteSum / whiteCnt);
+  }
+  int markerW = 0;
+  int markerStart = findWidestDarkRun(prof, profLen, thr, &markerW);
+  if (markerStart < 0) {
+    if (!quiet) {
+      snprintf(decodeErr, sizeof(decodeErr),
+               "no dark run in strip (thr=%d) - all white?", thr);
+    }
+    return -1;
+  }
+  if (markerW < 11 * cellPx || markerW > 13 * cellPx) {
+    if (!quiet) {
+      snprintf(decodeErr, sizeof(decodeErr),
+               "widest dark run=%dpx, marker should be 11..13x cell=%dpx "
+               "- CAL_CELL_PX? region covers marks?", markerW, cellPx);
+    }
+    return -1;
+  }
+  float pitch = (float)markerW / MARKER_CELLS;
+  if (pitch_out) *pitch_out = pitch;
+  uint16_t gray = 0;
+  int bandStart = markerStart + markerW + (int)(GAP_CELLS * pitch + 0.5f);
+  for (int i = 0; i < N_BITS; i++) {
+    int x0 = bandStart + (int)(i * pitch + 0.5f);
+    int x1 = bandStart + (int)((i + 1) * pitch + 0.5f);
+    if (x0 < 0 || x1 <= x0 || x1 > profLen) {
+      if (!quiet) {
+        snprintf(decodeErr, sizeof(decodeErr),
+                 "data cells run past strip end (bit %d ends %d, strip %dpx) "
+                 "- pitch/calibration?", i, x1, profLen);
+      }
+      return -1;
+    }
+    unsigned long acc = 0;
+    for (int x = x0; x < x1; x++) acc += prof[x];
+    float avg = (float)acc / (x1 - x0);
+    if (avg <= bitThr) {
+#if CIRCLE_STRIP_FLIP
+      gray |= (1 << i);
+#else
+      gray |= (1 << (N_BITS - 1 - i));
+#endif
+    }
+  }
+  return (int)grayToBinary(gray);
+}
+
+bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
+  if (delta_out) *delta_out = NAN;   /* fine offset in sectors */
   int w = fb->width;
   int h = fb->height;
   int cStart = (int)(STRIP_COL_START * w / 640.0f + 0.5f);
@@ -355,7 +556,6 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
   /* uint32_t bins: a strip region can hold >65535 pixels of one level. */
   static uint32_t hist[256];
   static uint16_t rowcov[1200];
-  static uint8_t prof[1600];
   memset(hist, 0, sizeof(hist));
   memset(rowcov, 0, sizeof(uint16_t) * h);
 
@@ -382,13 +582,18 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
     region-alignment slop) and at least 0.7 cells tall (the horizontal
     pointer line is thinner). Of the qualifying runs take the one
     closest to mid-height -- the fixed pointer selects the current
-    strip.
+    strip -- and also track the second-best run: with a 2.66-sector
+    FOV a neighbouring strip is almost always visible too, and its
+    code tells which way codes advance along Y (fine-correction
+    direction, see below).
   */
   int minCov = (int)(0.30f * cols);
   int minHeight = (int)(0.7f * cellPx);
   if (minHeight < 1) minHeight = 1;
   int stripY0 = -1, stripY1 = -1;
+  int strip2Y0 = -1, strip2Y1 = -1;
   long bestDist = -1;
+  long bestDist2 = -1;
   int rs = -1;
   /* diagnostics: best coverage seen and tallest run seen (any height) */
   int maxCov = 0;
@@ -404,9 +609,16 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
         long dist = (long)(rs + y) / 2 - h / 2;
         if (dist < 0) dist = -dist;
         if (bestDist < 0 || dist < bestDist) {
+          bestDist2 = bestDist;
+          strip2Y0 = stripY0;
+          strip2Y1 = stripY1;
           bestDist = dist;
           stripY0 = rs;
           stripY1 = y;
+        } else if (bestDist2 < 0 || dist < bestDist2) {
+          bestDist2 = dist;
+          strip2Y0 = rs;
+          strip2Y1 = y;
         }
       }
       rs = -1;
@@ -428,89 +640,168 @@ bool decodeFb(camera_fb_t* fb, int* code_out) {
     return false;
   }
 
-  /* Radial profile along the strip's rows. */
-  int profLen = cEnd - cStart;
-  int sr = stripY1 - stripY0;
-  for (int x = 0; x < profLen; x++) {
-    unsigned long acc = 0;
-    for (int y = 0; y < sr; y++) {
-      acc += fb->buf[(size_t)(stripY0 + y) * w + cStart + x];
-    }
-    prof[x] = (uint8_t)(acc / sr);
+  /* Radial profile + marker + Gray decode, via the shared helper. */
+  float pitch = 0.0f;
+  int code = decodeStripCode(fb, cStart, cEnd, stripY0, stripY1,
+                             cellPx, 0, &pitch);
+  if (code < 0) {
+    esp_camera_fb_return(fb);
+    return false;
   }
 
-  memset(hist, 0, sizeof(hist));
-  for (int y = 0; y < profLen; y++) hist[prof[y]]++;
-  thr = otsuThreshold(hist, profLen);
-
-  float darkSum = 0.0f;
-  long darkCnt = 0;
-  float whiteSum = 0.0f;
-  long whiteCnt = 0;
-  for (int v = 0; v < 256; v++) {
-    if (!hist[v]) continue;
-    if (v <= thr) {
-      darkSum += (float)v * hist[v];
-      darkCnt += hist[v];
+  /*
+    Direction of the fine correction, learned from the second strip
+    in view: decode it and see whether the neighbouring code sits
+    above or below the primary. Codes advance along the sweep
+    direction (strip2 below strip1 with c2 = code+1 -> codes grow
+    downward, dir=+1; c2 = code-1 -> dir=-1; mirrored above).
+    Sticky in RAM: re-confirmed on nearly every frame since the FOV
+    spans 2.66 sectors. Falls back to CIRCLE_FINE_FLIP when no
+    second strip has been decoded yet.
+  */
+  if (strip2Y0 >= 0) {
+    int c2 = decodeStripCode(fb, cStart, cEnd, strip2Y0, strip2Y1,
+                             cellPx, 1, NULL);
+    if (c2 >= 0) {
+      int wrap = (CIRCLE_AXIS == AXIS_HA) ? 288 : 360;
+      long dy = 0.5f * (strip2Y0 + strip2Y1 - 1) -
+                0.5f * (stripY0 + stripY1 - 1);
+      if (c2 == (code + 1) % wrap) {
+        autoDir = (dy >= 0) ? 1 : -1;
+      } else if (c2 == (code - 1 + wrap) % wrap) {
+        autoDir = (dy >= 0) ? -1 : 1;
+      }
+    }
+  }
+  int dir = autoDir ? autoDir : (CIRCLE_FINE_FLIP ? -1 : 1);
+  /*
+    Fine reading: measure the fixed pointer line's height in the
+    pointer zone (right of the rim; the only ink there) and express it
+    as an offset from the decoded strip's centre, in sectors. Only
+    runs THINNER than a strip count (the pointer line is 1-2 px in the
+    real framing; a strip is >= 0.7 cells tall) and the run nearest
+    mid-FOV height wins -- the pointer is mounted there. Every
+    failure gets a reason in fineErr (shown as FINE_ERR= in /pos when
+    FINE=0, and in /debug), with the numbers that matter:
+    zone-in-frame / coverage vs threshold / run heights / delta range.
+  */
+  float delta = NAN;
+  fineErr[0] = 0;
+  /*
+    The pointer runs from VSEP (just left of POINTER_COL_START) to the
+    right frame border, so the scan goes from POINTER_COL_START to
+    the frame edge -- no end constant to keep in sync with framing.
+  */
+  int pStart = (int)(POINTER_COL_START * w / 640.0f + 0.5f);
+  int pEnd = w;
+  int pcols = pEnd - pStart;
+  if (pStart < 0 || pcols < 8) {
+    snprintf(fineErr, sizeof(fineErr),
+             "pointer zone col %d..%d out of frame %dx%d - full-anatomy "
+             "framing (CAL~13) needed for fine",
+             pStart, pEnd, w, h);
+  } else {
+    /*
+      The pointer zone gets its OWN threshold: the graduations and
+      pointer are engraved on brass (different contrast/background
+      than the printed codes), so do NOT reuse the strip-column
+      threshold. Otsu over the zone's own pixels, or a manual
+      override (/finecal?thr=N).
+    */
+    memset(hist, 0, sizeof(hist));
+    for (int y = 0; y < h; y++) {
+      const uint8_t* line = fb->buf + (size_t)y * w;
+      for (int x = pStart; x < pEnd; x++) hist[line[x]]++;
+    }
+    long pzTotal = (long)pcols * h;
+    int pzThr = pzThrOverride > 0 ? pzThrOverride
+                                  : otsuThreshold(hist, (int)pzTotal);
+    lastPzThr = pzThr;
+    long pzDark = 0;
+    for (int v = 0; v <= pzThr; v++) pzDark += hist[v];
+    int minCovP = (int)(pzCovFrac * pcols);
+    if (minCovP < 1) minCovP = 1;
+    int thinMax = (int)(pzThinFrac * cellPx);
+    if (thinMax < 1) thinMax = 1;
+    if (pzDark * 500 < pzTotal) {   /* < 0.2% dark: no pointer ink */
+      snprintf(fineErr, sizeof(fineErr),
+               "pointer zone: too few dark px (%ld/%ld thr=%d) - pointer "
+               "not over the zone or contrast too low (/finecal?thr=)",
+               pzDark, pzTotal, pzThr);
     } else {
-      whiteSum += (float)v * hist[v];
-      whiteCnt += hist[v];
+      int prs = -1;
+      long bestDistP = -1;
+      int ptrY0 = -1, ptrY1 = -1;
+      int pzMaxCov = 0;      /* best pointer-zone coverage seen */
+      int maxThinH = 0;      /* tallest thin (pointer-like) run seen */
+      int maxTallH = 0;      /* tallest run rejected as strip-like */
+      for (int y = 0; y <= h; y++) {
+        bool good = false;
+        if (y < h) {
+          const uint8_t* line = fb->buf + (size_t)y * w;
+          int cov = 0;
+          for (int x = pStart; x < pEnd; x++) {
+            if (line[x] <= pzThr) cov++;
+          }
+          if (cov > pzMaxCov) pzMaxCov = cov;
+          good = cov >= minCovP;
+        }
+        if (good && prs < 0) {
+          prs = y;
+        } else if (!good && prs >= 0) {
+          if (y - prs < thinMax) {   /* thin run: pointer, not a strip */
+            if (y - prs > maxThinH) maxThinH = y - prs;
+            long distP = (long)(prs + y) / 2 - h / 2;
+            if (distP < 0) distP = -distP;
+            if (bestDistP < 0 || distP < bestDistP) {
+              bestDistP = distP;
+              ptrY0 = prs;
+              ptrY1 = y;
+            }
+          } else if (y - prs > maxTallH) {
+            maxTallH = y - prs;
+          }
+          prs = -1;
+        }
+      }
+      if (pzMaxCov < minCovP) {
+        snprintf(fineErr, sizeof(fineErr),
+                 "pointer zone cols %d..%d: max_cov=%d/%d need=%d thr=%d "
+                 "- pointer too faint (exposure?) or not over the zone "
+                 "(/finecal cov=/thr=)",
+                 pStart, pEnd, pzMaxCov, pcols, minCovP, pzThr);
+      } else if (ptrY0 < 0) {
+        snprintf(fineErr, sizeof(fineErr),
+                 "pointer zone: dark runs but none thin (thin_max=%dpx, "
+                 "rejected_up_to=%dpx, thin_limit=%dpx) - zone covers "
+                 "strips/marks or pointer merged into a run (/finecal thin=)",
+                 maxThinH, maxTallH, thinMax);
+      } else {
+        float ptrY = 0.5f * (ptrY0 + ptrY1 - 1);
+        float stripY = 0.5f * (stripY0 + stripY1 - 1);
+        float sectorPx = pitch * SECTOR_CELLS;
+        /* dir: +1 codes advance downward (+Y), -1 upward (auto-learned). */
+        delta = (float)dir * (ptrY - stripY) / sectorPx;
+        /* Sanity: the pointer belongs to the decoded strip's sector. */
+        if (delta > 0.55f || delta < -0.55f) {
+          snprintf(fineErr, sizeof(fineErr),
+                   "pointer offset %.2f sectors out of range "
+                   "(ptrY=%.1f stripY=%.1f sectorPx=%.1f)",
+                   delta, ptrY, stripY, sectorPx);
+          delta = NAN;
+        }
+      }
     }
   }
-  float bitThr = thr;
-  if (darkCnt > 0 && whiteCnt > 0) {
-    bitThr = 0.5f * (darkSum / darkCnt + whiteSum / whiteCnt);
-  }
-
-  int markerW = 0;
-  int markerStart = findWidestDarkRun(prof, profLen, thr, &markerW);
-  if (markerStart < 0) {
-    snprintf(decodeErr, sizeof(decodeErr),
-             "no dark run in strip (thr=%d) - all white?", thr);
-    esp_camera_fb_return(fb);
-    return false;
-  }
-  if (markerW < 11 * cellPx || markerW > 13 * cellPx) {
-    snprintf(decodeErr, sizeof(decodeErr),
-             "widest dark run=%dpx, marker should be 11..13x cell=%dpx "
-             "- CAL_CELL_PX? region covers marks?",
-             markerW, cellPx);
-    esp_camera_fb_return(fb);
-    return false;
-  }
-
-  float pitch = (float)markerW / MARKER_CELLS;
-  uint16_t gray = 0;
-  int bandStart = markerStart + markerW + (int)(GAP_CELLS * pitch + 0.5f);
-  for (int i = 0; i < N_BITS; i++) {
-    int y0 = bandStart + (int)(i * pitch + 0.5f);
-    int y1 = bandStart + (int)((i + 1) * pitch + 0.5f);
-    if (y0 < 0 || y1 <= y0 || y1 > profLen) {
-      snprintf(decodeErr, sizeof(decodeErr),
-               "data cells run past strip end (bit %d ends %d, strip %dpx) "
-               "- pitch/calibration?", i, y1, profLen);
-      esp_camera_fb_return(fb);
-      return false;
-    }
-    unsigned long acc = 0;
-    for (int dy = y0; dy < y1; dy++) acc += prof[dy];
-    float avg = (float)acc / (y1 - y0);
-    if (avg <= bitThr) {
-#if CIRCLE_STRIP_FLIP
-      gray |= (1 << i);
-#else
-      gray |= (1 << (N_BITS - 1 - i));
-#endif
-    }
-  }
+  if (delta_out) *delta_out = delta;
 
   esp_camera_fb_return(fb);
-  *code_out = (int)grayToBinary(gray);
+  *code_out = code;
   decodeErr[0] = 0;
   return true;
 }
 
-bool decodeCircle(int* code_out) {
+bool decodeCircle(int* code_out, float* delta_out) {
   if (!camReady) return false;
   unsigned long t0 = millis();
   fb = esp_camera_fb_get();
@@ -523,10 +814,16 @@ bool decodeCircle(int* code_out) {
   }
   /* decodeFb releases the buffer itself on every path */
   unsigned long t1 = millis();
-  bool ok = decodeFb(fb, code_out);
+  bool ok = decodeFb(fb, code_out, delta_out);
   lastDecodeMs = millis() - t1;
-  VLOG("[decode] get=%lu ms decode=%lu ms ok=%d code=%d\n",
-       lastGetMs, lastDecodeMs, (int)ok, ok ? *code_out : -1);
+  VLOG("[decode] get=%lu ms decode=%lu ms ok=%d code=%d delta=%s value=%s\n",
+       lastGetMs, lastDecodeMs, (int)ok, ok ? *code_out : -1,
+       ok && delta_out && !isnan(*delta_out) ?
+       String(*delta_out, 3).c_str() : "none",
+       ok ? fmtHM(angleFromCode(*code_out)).c_str() : "-");
+  if (ok && delta_out && isnan(*delta_out) && fineErr[0]) {
+    VLOG("[decode] fine: %s\n", fineErr);
+  }
   return ok;
 }
 
@@ -557,13 +854,14 @@ void reply(int code, String msg) {
 void handlePos() {
   posCount++;
   int code = -1;
+  float delta = NAN;
   if (!camReady) {
     posFailCount++;
     reply(503, "ERROR=camera not ready err=0x" +
           String((unsigned)camErr, HEX) + "\n");
     return;
   }
-  if (!decodeCircle(&code)) {
+  if (!decodeCircle(&code, &delta)) {
     posFailCount++;
     reply(503, String("ERROR=") +
           (decodeErr[0] ? decodeErr : "decode failed") + "\n");
@@ -575,11 +873,38 @@ void handlePos() {
     reply(503, msg);
     return;
   }
+  /*
+    Fine reading: VALUE gets the pointer-refined angle when the
+    pointer was measured (FINE=1), else the coarse whole-strip value
+    (FINE=0). Consumers parsing VALUE keep working either way.
+  */
+  bool fine = !isnan(delta);
+  if (fine) {
+    if (CIRCLE_AXIS == AXIS_HA) {
+      value = ((code + delta) * 5.0f) / 60.0f;
+      if (value < 0) value += 24.0f;
+    } else {
+      value = -90.0f + (code + delta) * 0.5f;
+    }
+    fineCount++;
+    lastFineDelta = delta;
+    fineSeen = true;
+  } else {
+    fineMiss++;
+  }
   String msg = "AXIS=";
   msg += (CIRCLE_AXIS == AXIS_HA) ? "HA" : "DEC";
   msg += "\nCODE=" + String(code);
+  msg += "\nDELTA=";
+  msg += fine ? String(delta, 5) : String("none");
   msg += "\nVALUE=";
   msg += String(value, 5);
+  msg += "\nVALUE_HM=" + fmtHM(value);   /* human-readable HH:MM.xxxx */
+  msg += "\nFINE=" + String(fine ? 1 : 0);
+  if (!fine && fineErr[0]) {
+    msg += "\nFINE_ERR=";
+    msg += fineErr;      /* why the pointer was not measured */
+  }
   msg += "\n";
   reply(200, msg);
 }
@@ -587,13 +912,14 @@ void handlePos() {
 void handleRaw() {
   posCount++;
   int code = -1;
+  float delta = NAN;
   if (!camReady) {
     posFailCount++;
     reply(503, "ERROR=camera not ready err=0x" +
           String((unsigned)camErr, HEX) + "\n");
     return;
   }
-  if (!decodeCircle(&code)) {
+  if (!decodeCircle(&code, &delta)) {
     posFailCount++;
     reply(503, String("ERROR=") +
           (decodeErr[0] ? decodeErr : "decode failed") + "\n");
@@ -664,6 +990,9 @@ esp_err_t cameraInit() {
     s->set_awb_gain(s, 0);
     s->set_wb_mode(s, 0);
     s->set_special_effect(s, 0);
+    /* Orientation correction (see /flip); defaults match the artwork. */
+    s->set_vflip(s, sensorVflip);
+    s->set_hmirror(s, sensorHmirror);
   }
   if (!camReady) {
     Serial.printf("camera init failed 0x%x (try %lu)\n", err, camInitCount);
@@ -711,6 +1040,21 @@ void handleDebug() {
   msg += "celpx=" + String(cellPx640) +
          (cellPx640 == CAL_CELL_PX ? String(" (default)") : String("")) +
          "\n";
+  msg += "vflip=" + String(sensorVflip) + " hmirror=" +
+         String(sensorHmirror) + "\n";
+  msg += "fine=" + String(fineCount) + "/" + String(fineMiss) +
+         " dir=" +
+         String(autoDir > 0 ? "+1" : (autoDir < 0 ? "-1" : "unknown")) +
+         " last_delta=";
+  msg += fineSeen ? String(lastFineDelta, 3) : String("none");
+  msg += "\n";
+  msg += "fine_err=";
+  msg += fineErr[0] ? fineErr : "none";
+  msg += "\n";
+  msg += "finecal cov=" + String(pzCovFrac, 2) + " thin=" +
+         String(pzThinFrac, 2) + " thr=";
+  msg += pzThrOverride > 0 ? String(pzThrOverride) : String("auto");
+  msg += " last_pz_thr=" + String(lastPzThr) + "\n";
 #if LWIP_STATS && TCP_STATS
   /*
     tcp_xmit = retransmitted TCP segments since boot. Growing fast =
@@ -844,7 +1188,8 @@ void handleBench() {
       }
       unsigned long t1 = micros();
       int code = -1;
-      bool ok = decodeFb(fb, &code);
+      float fdelta = NAN;
+      bool ok = decodeFb(fb, &code, &fdelta);
       unsigned long decUs = micros() - t1;
       float getMs = getUs / 1000.0f;
       body += "fs=" + String((int)ladder[i]) +
@@ -853,6 +1198,8 @@ void handleBench() {
               " decode_ms=" + String(decUs / 1000.0f, 2) +
               " fps_max=" + String(1000.0f / getMs, 1) +
               " ok=" + (ok ? String("yes code=") + String(code) : String("no")) +
+              (ok && !isnan(fdelta) ?
+               String(" fine=") + String(fdelta, 3) : String("")) +
               "\n";
     }
     s->set_framesize(s, origFs);
@@ -891,7 +1238,8 @@ void handleBench() {
   int fw = fb->width, fh = fb->height;
   unsigned long t1 = micros();
   int code = -1;
-  bool ok = decodeFb(fb, &code);
+  float fdelta = NAN;
+  bool ok = decodeFb(fb, &code, &fdelta);
   unsigned long decUs = micros() - t1;
   float getMs = getUs / 1000.0f;
   String msg = "frame=" + String(fw) + "x" + String(fh) +
@@ -915,6 +1263,117 @@ void handleBench() {
   v*W/640 px. Use /raw + /pos error messages to iterate, /debug to see
   the current value.
 */
+/*
+  Sensor orientation: GET /flip reports, ?v=0|1 sets vflip,
+  ?h=0|1 sets hmirror (both can be combined; NVS-persisted, applied on
+  every (re)init). Use ?v=1 when /jpg shows the scene flipped upside
+  down (a vertical mirror, common on OV3660 modules) -- that also
+  restores the expected sweep direction and DELTA sign.
+*/
+void handleFlip() {
+  bool changed = false;
+  if (server.hasArg("v")) {
+    int v = server.arg("v").toInt();
+    if (v != 0 && v != 1) {
+      reply(400, "ERROR=v must be 0 or 1\n");
+      return;
+    }
+    sensorVflip = v;
+    prefs.putInt("vflip", v);
+    changed = true;
+  }
+  if (server.hasArg("h")) {
+    int v = server.arg("h").toInt();
+    if (v != 0 && v != 1) {
+      reply(400, "ERROR=h must be 0 or 1\n");
+      return;
+    }
+    sensorHmirror = v;
+    prefs.putInt("hmirror", v);
+    changed = true;
+  }
+  if (changed && camReady) {
+    sensor_t* s = esp_camera_sensor_get();
+    if (s) {
+      s->set_vflip(s, sensorVflip);
+      s->set_hmirror(s, sensorHmirror);
+    }
+  }
+  String msg = "VFLIP=" + String(sensorVflip);
+  msg += "\nHMIRROR=" + String(sensorHmirror);
+  msg += changed ? "\n(saved)\n" : "\n";
+  reply(200, msg);
+}
+
+/*
+  Pointer-zone processing parameters (see POINTER_COV_FRAC above):
+  GET /finecal reports, ?cov=F / ?thin=F / ?thr=N set (NVS-persisted),
+  ?default=1 restores the compile-time defaults. For the engraved
+  brass graduations/pointer whose contrast differs from the printed
+  codes: ?thr=0 (default) = auto Otsu over the zone's own pixels,
+  ?thr=N = manual threshold; ?cov= lowers the per-row dark-coverage
+  bar if the engraved pointer is faint; ?thin= widens the thin-run
+  limit if the engraved pointer line is thicker than ~0.7 cell.
+*/
+void handleFineCal() {
+  bool changed = false;
+  bool bad = false;
+  String err;
+  if (server.hasArg("default")) {
+    pzCovFrac = POINTER_COV_FRAC;
+    pzThinFrac = POINTER_THIN_FRAC;
+    pzThrOverride = 0;
+    prefs.putFloat("pzcov", pzCovFrac);
+    prefs.putFloat("pzthin", pzThinFrac);
+    prefs.putInt("pzthr", pzThrOverride);
+    reply(200, "POINTER_ZONE defaults restored\n");
+    return;
+  }
+  if (server.hasArg("cov")) {
+    float v = server.arg("cov").toFloat();
+    if (v < 0.10f || v > 0.95f) {
+      bad = true;
+      err = "ERROR=cov out of range (0.10..0.95)\n";
+    } else {
+      pzCovFrac = v;
+      prefs.putFloat("pzcov", v);
+      changed = true;
+    }
+  }
+  if (!bad && server.hasArg("thin")) {
+    float v = server.arg("thin").toFloat();
+    if (v < 0.1f || v > 1.5f) {
+      bad = true;
+      err = "ERROR=thin out of range (0.1..1.5 x cell)\n";
+    } else {
+      pzThinFrac = v;
+      prefs.putFloat("pzthin", v);
+      changed = true;
+    }
+  }
+  if (!bad && server.hasArg("thr")) {
+    int v = server.arg("thr").toInt();
+    if (v < 0 || v > 255) {
+      bad = true;
+      err = "ERROR=thr out of range (0=auto, 1..255)\n";
+    } else {
+      pzThrOverride = v;
+      prefs.putInt("pzthr", v);
+      changed = true;
+    }
+  }
+  if (bad) {
+    reply(400, err);
+    return;
+  }
+  String msg = "POINTER_ZONE cov=" + String(pzCovFrac, 2) +
+               " thin=" + String(pzThinFrac, 2) + " thr=";
+  msg += pzThrOverride > 0 ? String(pzThrOverride) : String("auto");
+  msg += " last_thr=" + String(lastPzThr);
+  msg += changed ? "\n(saved)\n" : "\n";
+  reply(200, msg);
+}
+
 void handleCellPx() {
   if (server.hasArg("v")) {
     int v = server.arg("v").toInt();
@@ -1186,7 +1645,19 @@ void setup() {
   prefs.begin("circ", false);
   cellPx640 = prefs.getInt("celpx", CAL_CELL_PX);
   if (cellPx640 < 1 || cellPx640 > 32) cellPx640 = CAL_CELL_PX;
-  VLOG("[nvs] CAL_CELL_PX=%d\n", cellPx640);
+  sensorVflip = prefs.getInt("vflip", 0);
+  sensorHmirror = prefs.getInt("hmirror", 0);
+  if (sensorVflip != 0 && sensorVflip != 1) sensorVflip = 0;
+  if (sensorHmirror != 0 && sensorHmirror != 1) sensorHmirror = 0;
+  pzCovFrac = prefs.getFloat("pzcov", POINTER_COV_FRAC);
+  pzThinFrac = prefs.getFloat("pzthin", POINTER_THIN_FRAC);
+  pzThrOverride = prefs.getInt("pzthr", 0);
+  if (pzCovFrac < 0.10f || pzCovFrac > 0.95f) pzCovFrac = POINTER_COV_FRAC;
+  if (pzThinFrac < 0.1f || pzThinFrac > 1.5f) pzThinFrac = POINTER_THIN_FRAC;
+  if (pzThrOverride < 0 || pzThrOverride > 255) pzThrOverride = 0;
+  VLOG("[nvs] CAL_CELL_PX=%d vflip=%d hmirror=%d pz_cov=%.2f pz_thin=%.2f "
+       "pz_thr=%d\n", cellPx640, sensorVflip, sensorHmirror,
+       pzCovFrac, pzThinFrac, pzThrOverride);
   VLOG("=== esp32cam_circle boot: axis=%s verbose-serial=%d ===\n",
        (CIRCLE_AXIS == AXIS_HA) ? "HA" : "DEC", VERBOSE_SERIAL);
 
@@ -1252,6 +1723,8 @@ void setup() {
   ROUTE("/fill", handleFill);
   ROUTE("/led", handleLed);
   ROUTE("/celpx", handleCellPx);
+  ROUTE("/flip", handleFlip);
+  ROUTE("/finecal", handleFineCal);
   ROUTE("/init", handleReinit);
   server.begin();
   VLOG("[http] web server up on port 80, initializing camera\n");

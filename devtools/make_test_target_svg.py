@@ -11,15 +11,18 @@ camera so the printed frame coincides with the camera view.
 Inside each field the scene is simulated exactly as the camera sees
 it:
 
+- a drawn VERTICAL SEPARATOR (VSEP) between the mobile part (codes +
+  graduations) and the fixed part (pointer only);
 - the fixed pointer line at the frame's MID-HEIGHT (the pointer is
-  fixed, roughly at half FOV height - a given), running from the rim
-  (where the graduation tics' anchored right-hand ends are) across the
-  pointer zone only;
+  fixed, roughly at half FOV height - a given), running from the right
+  frame border all the way LEFT to VSEP;
 - code strips as horizontal bands at the exact 7.4 mm pitch, cells
   along X, the code zone starting at the frame's left edge (the aim
   position: strip left edge at/near the FOV left edge);
-- the 1-min/5-min graduation marks in their band to the right of the
-  codes, anchored at the rim;
+- the 1-min/5-min graduation marks in their band left of VSEP,
+  anchored at VSEP and extending toward the codes: long (5-min)
+  ticks ~0.66 x D (always > D/2) at each strip's height, short
+  (1-min) ticks ~D/3 at the fifths between;
 - the 4:3 frame spans ~2.7 pitches, so POTENTIALLY 2-3 CODES ARE
   VISIBLE: each field places the nearest strip at a different sweep
   phase (odd multiples of a quarter 1-min step, 0.37 mm, off the mark
@@ -53,8 +56,12 @@ INNER_MARGIN_MM = 1.429
 GAP_TO_TICS_MM = 0.601
 TIC_ZONE_MM = 4.929
 POINTER_ZONE_MM = 4.555
-MARK_FRAC_SHORT = 2.844 / 4.929
-MARK_FRAC_LONG = 4.848 / 4.929
+# Graduation tick lengths as fractions of D (the 5-min spacing /
+# code pitch): long (5-min) ticks > D/2, short (1-min) ticks ~D/3,
+# all anchored at the VSEP line, extending toward the codes.
+MARK_FRAC_LONG_D = 0.66
+MARK_FRAC_SHORT_D = 1.0 / 3.0
+VSEP_W_MM = 0.3           # VSEP: vertical separator line thickness
 MARK_W_MM = 0.3           # graduation mark thickness
 POINTER_W_MM = 0.2        # pointer line thickness (decoder must reject it)
 
@@ -81,8 +88,11 @@ POINTER_OFFSETS = [-3.33, -2.59, -1.85, -1.11, -0.37,
                    0.37, 1.11, 1.85, 2.59, 3.33]
 
 # Field grid: 2 columns x 5 rows; frames and captions well separated.
-COL_X0 = [45.0, 110.0]    # FOV frame left edge per column
-ROW_TY = [36.0, 64.0, 92.0, 120.0, 148.0]   # FOV frame top edge per row
+# Row pitch 31 mm leaves room for the 2-line captions between rows;
+# wide column spacing (page is 210 mm, frames 26.2 mm) leaves room for
+# the 2-line captions to hold coarse VALUE + fine FINE values.
+COL_X0 = [40.0, 135.0]    # FOV frame left edge per column
+ROW_TY = [40.0, 71.0, 102.0, 133.0, 164.0]   # FOV frame top edge per row
 
 
 def clip(x, y, w, h, fx0, fy0, fx1, fy1):
@@ -92,6 +102,32 @@ def clip(x, y, w, h, fx0, fy0, fx1, fy1):
     if x1 <= x0 or y1 <= y0:
         return None
     return (x0, y0, x1 - x0, y1 - y0)
+
+
+def expected_value(code, wrap, delta_sectors=0.0):
+    """Expected /pos VALUE: coarse (delta 0 = whole strips) or fine
+    (delta = pointer offset from the strip centre, in sectors).
+    HA (wrap 288): hours, wrapped to 0..24; DEC (wrap 360): degrees."""
+    if wrap == 360:
+        return -90.0 + (code + delta_sectors) * 0.5
+    v = (code + delta_sectors) * 5.0 / 60.0
+    if v < 0:
+        v += 24.0
+    return v
+
+
+def fmt_hm(v):
+    """Hours (HA) or degrees (DEC) -> 'HH:MM.xxxx' (human-readable).
+    Note: /pos itself still answers decimal VALUE=; this formatting is
+    for the printed labels only."""
+    sign = '-' if v < 0 else ''
+    a = -v if v < 0 else v
+    units = int(a)
+    mins = (a - units) * 60.0
+    if mins >= 59.99995:          # rounding must not give MM=60
+        units += 1
+        mins = 0.0
+    return '%s%02d:%07.4f' % (sign, units, mins)   # MM.xxxx = 7 chars
 
 
 def rect(b, x, y, w, h, fx0, fy0, fx1, fy1, fill='black'):
@@ -109,13 +145,16 @@ def build(args):
     expected = []
     max_off = 0.0
 
-    # title
+    # title: 2 lines so it stays well inside the page width
     b.append('<text x="%g" y="22" font-size="3.5" font-family="Helvetica, '
              'Arial, sans-serif" text-anchor="middle" fill="black">'
-             'ESP32-CAM calibration target: %d fields, cell %.4f mm, pitch '
-             '%.1f mm, FOV %.1f x %.1f mm - print at 100 %%, align each '
-             'frame with the camera view, shoot one field at a time'
+             'ESP32-CAM calibration target: %d fields, cell %.4f mm, '
+             'pitch %.1f mm, FOV %.1f x %.1f mm'
              '</text>' % (PAGE_W / 2, n, CELL_MM, SECTOR_MM, fw, fh))
+    b.append('<text x="%g" y="26.5" font-size="3.0" font-family="Helvetica, '
+             'Arial, sans-serif" text-anchor="middle" fill="#555555">'
+             'print at 100 %%, align each frame with the camera view, '
+             'shoot one field at a time</text>' % (PAGE_W / 2,))
 
     for i, code in enumerate(codes):
         fx0 = COL_X0[i % 2]
@@ -149,24 +188,40 @@ def build(args):
                      cn * CELL_MM, STRIP_HEIGHT_MM, fx0, fy0, fx1, fy1)
 
             # graduation marks: long (5-min) at the strip centre, short
-            # (1-min) at the fifths; anchored at the rim, extending
-            # toward the codes
+            # (1-min) at the fifths; anchored at VSEP, extending toward
+            # the codes; lengths calibrated against D (the sector)
             rim_x = fx0 + RIM_MM
-            rect(b, rim_x - MARK_FRAC_LONG * TIC_ZONE_MM,
+            rect(b, rim_x - MARK_FRAC_LONG_D * SECTOR_MM,
                  yc - MARK_W_MM / 2.0,
-                 MARK_FRAC_LONG * TIC_ZONE_MM, MARK_W_MM,
+                 MARK_FRAC_LONG_D * SECTOR_MM, MARK_W_MM,
                  fx0, fy0, fx1, fy1)
             for s in (-2, -1, 1, 2):
                 ys = yc + s * SECTOR_MM / 5.0
-                rect(b, rim_x - MARK_FRAC_SHORT * TIC_ZONE_MM,
+                rect(b, rim_x - MARK_FRAC_SHORT_D * SECTOR_MM,
                      ys - MARK_W_MM / 2.0,
-                     MARK_FRAC_SHORT * TIC_ZONE_MM, MARK_W_MM,
+                     MARK_FRAC_SHORT_D * SECTOR_MM, MARK_W_MM,
                      fx0, fy0, fx1, fy1)
 
-        # fixed pointer line at the frame's mid-height: from the rim
-        # (the tics' anchored right ends) across the pointer zone only
+        # code numbers just LEFT of the FOV frame (outside the scene,
+        # so they never enter the camera view), one per strip visible
+        # in the frame, vertically aligned with the strip's centre
+        for k in (-1, 0, 1):
+            ycl = cy + d + k * SECTOR_MM
+            if (ycl - STRIP_HEIGHT_MM / 2.0 < fy1 and
+                    ycl + STRIP_HEIGHT_MM / 2.0 > fy0):
+                b.append('<text x="%g" y="%g" font-size="2.0" '
+                         'font-family="Helvetica, Arial, sans-serif" '
+                         'text-anchor="end" fill="#555555">%d</text>'
+                         % (fx0 - 1.0, ycl + 0.7, (code + k) % args.wrap))
+
+        # VSEP: vertical separator between the mobile part (codes +
+        # graduations) and the fixed part (pointer only, to the right)
         rim_x = fx0 + RIM_MM
-        rect(b, rim_x, cy - POINTER_W_MM / 2.0, POINTER_ZONE_MM,
+        rect(b, rim_x, fy0, VSEP_W_MM, fh, fx0, fy0, fx1, fy1)
+
+        # fixed pointer line at the frame's mid-height: from VSEP all
+        # the way to the right frame border
+        rect(b, rim_x, cy - POINTER_W_MM / 2.0, fx1 - rim_x,
              POINTER_W_MM, fx0, fy0, fx1, fy1)
 
         # expected reading = the strip nearest the pointer (the k=0
@@ -174,13 +229,27 @@ def build(args):
         nbrs = sorted(set(str(c) for (c, yc) in neighbours
                           if yc - STRIP_HEIGHT_MM / 2.0 < fy1
                           and yc + STRIP_HEIGHT_MM / 2.0 > fy0))
-        nbr_txt = ('; codes %s also in view' % '/'.join(nbrs)) if nbrs else ''
+        nbr_txt = ('; codes %s in view' % '/'.join(nbrs)) if nbrs else ''
+        # caption: 2 lines so adjacent-column captions never overlap;
+        # line 1 = coarse VALUE (whole strip) + FINE (code + pointer,
+        # what /pos should return with FINE=1), line 2 = the details.
+        # Fine delta sign: the strip for `code` sits at cy + d (d > 0 =
+        # BELOW the pointer, y grows downward) and codes advance
+        # downward (+1 per sector, the k=+1 neighbour), so the pointer
+        # offset from that strip's centre is -d/SECTOR_MM -- matching
+        # the decoder's delta = dir * (ptrY - stripY) / sectorPx.
         cap_y = fy1 + 5.0
-        b.append('<text x="%g" y="%g" font-size="2.5" font-family="Helvetica,'
+        fine = expected_value(code, args.wrap, -d / SECTOR_MM)
+        b.append('<text x="%g" y="%g" font-size="2.3" font-family="Helvetica,'
                  ' Arial, sans-serif" fill="black">'
-                 'F%d: expect CODE=%d  VALUE=%.5f  (pointer %+.2f mm%s)'
-                 '</text>' % (fx0, cap_y, i + 1, code, code * 5.0 / 60.0,
-                              d, nbr_txt))
+                 'F%d: expect CODE=%d  VALUE=%s  FINE=%s'
+                 '</text>' % (fx0, cap_y, i + 1, code,
+                              fmt_hm(expected_value(code, args.wrap)),
+                              fmt_hm(fine)))
+        b.append('<text x="%g" y="%g" font-size="2.3" font-family="Helvetica,'
+                 ' Arial, sans-serif" fill="#555555">'
+                 '(pointer %+.2f mm%s)'
+                 '</text>' % (fx0, cap_y + 3.5, d, nbr_txt))
         expected.append((i + 1, d, code, nbrs))
 
     # scale check bar: 10 pitches = 74 mm
@@ -246,8 +315,9 @@ def main():
           % (args.fov_w, args.fov_h))
     for (fi, d, code, nbrs) in expected:
         print('  F%-2d pointer %+.2f mm from nearest strip centre -> '
-              'CODE=%3d  VALUE=%.5f%s'
-              % (fi, d, code, code * 5.0 / 60.0,
+              'CODE=%3d  VALUE=%s  FINE=%s%s'
+              % (fi, d, code, fmt_hm(expected_value(code, args.wrap)),
+                 fmt_hm(expected_value(code, args.wrap, -d / SECTOR_MM)),
                  ('  (also in view: %s)' % '/'.join(nbrs)) if nbrs else ''))
 
 
