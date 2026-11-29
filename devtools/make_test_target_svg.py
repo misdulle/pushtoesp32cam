@@ -88,8 +88,9 @@ POINTER_OFFSETS = [-3.33, -2.59, -1.85, -1.11, -0.37,
                    0.37, 1.11, 1.85, 2.59, 3.33]
 
 # Field grid: 2 columns x 5 rows; frames and captions well separated.
+# Row pitch 31 mm leaves room for the 2-line captions between rows.
 COL_X0 = [45.0, 110.0]    # FOV frame left edge per column
-ROW_TY = [36.0, 64.0, 92.0, 120.0, 148.0]   # FOV frame top edge per row
+ROW_TY = [40.0, 71.0, 102.0, 133.0, 164.0]   # FOV frame top edge per row
 
 
 def clip(x, y, w, h, fx0, fy0, fx1, fy1):
@@ -116,13 +117,16 @@ def build(args):
     expected = []
     max_off = 0.0
 
-    # title
+    # title: 2 lines so it stays well inside the page width
     b.append('<text x="%g" y="22" font-size="3.5" font-family="Helvetica, '
              'Arial, sans-serif" text-anchor="middle" fill="black">'
-             'ESP32-CAM calibration target: %d fields, cell %.4f mm, pitch '
-             '%.1f mm, FOV %.1f x %.1f mm - print at 100 %%, align each '
-             'frame with the camera view, shoot one field at a time'
+             'ESP32-CAM calibration target: %d fields, cell %.4f mm, '
+             'pitch %.1f mm, FOV %.1f x %.1f mm'
              '</text>' % (PAGE_W / 2, n, CELL_MM, SECTOR_MM, fw, fh))
+    b.append('<text x="%g" y="26.5" font-size="3.0" font-family="Helvetica, '
+             'Arial, sans-serif" text-anchor="middle" fill="#555555">'
+             'print at 100 %%, align each frame with the camera view, '
+             'shoot one field at a time</text>' % (PAGE_W / 2,))
 
     for i, code in enumerate(codes):
         fx0 = COL_X0[i % 2]
@@ -185,13 +189,17 @@ def build(args):
         nbrs = sorted(set(str(c) for (c, yc) in neighbours
                           if yc - STRIP_HEIGHT_MM / 2.0 < fy1
                           and yc + STRIP_HEIGHT_MM / 2.0 > fy0))
-        nbr_txt = ('; codes %s also in view' % '/'.join(nbrs)) if nbrs else ''
+        nbr_txt = ('; codes %s in view' % '/'.join(nbrs)) if nbrs else ''
+        # caption: 2 lines so adjacent-column captions never overlap
         cap_y = fy1 + 5.0
         b.append('<text x="%g" y="%g" font-size="2.5" font-family="Helvetica,'
                  ' Arial, sans-serif" fill="black">'
-                 'F%d: expect CODE=%d  VALUE=%.5f  (pointer %+.2f mm%s)'
-                 '</text>' % (fx0, cap_y, i + 1, code, code * 5.0 / 60.0,
-                              d, nbr_txt))
+                 'F%d: expect CODE=%d  VALUE=%.5f'
+                 '</text>' % (fx0, cap_y, i + 1, code, code * 5.0 / 60.0))
+        b.append('<text x="%g" y="%g" font-size="2.5" font-family="Helvetica,'
+                 ' Arial, sans-serif" fill="#555555">'
+                 '(pointer %+.2f mm%s)'
+                 '</text>' % (fx0, cap_y + 3.5, d, nbr_txt))
         expected.append((i + 1, d, code, nbrs))
 
     # scale check bar: 10 pitches = 74 mm
