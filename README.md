@@ -348,7 +348,28 @@ VALUE = (code + delta) * 5/60 h  (HA, wrapped to 0..24) | -90 + (code + delta)*0
 
 The offset is trusted only within +/-0.55 sectors; outside that (or if
 no thin run is found) `VALUE` stays the coarse strip value and
-`FINE=0`. One 5-min sector is 7.4 mm; if the pointer is located to
+`FINE=0`. When `FINE=0`, `/pos` also answers with a `FINE_ERR=` line
+naming the exact fine stage that failed, with the numbers to fix it:
+
+- `pointer zone X..Y out of frame WxH - full-anatomy framing
+  (CAL~13) needed for fine` - the pointer zone lies outside the
+  frame (close framing): coarse by design until you reframe/`/celpx`.
+- `pointer zone cols X..Y: max_cov=a/b need=c thr=d - pointer too
+  faint (exposure?) or not over the zone` - no row of the zone is
+  dark enough: raise exposure, check the pointer actually crosses
+  the zone in `/jpg`.
+- `pointer zone: dark runs but none thin (thin_max=.. rejected_up_to=..
+  strip_min=..) - zone covers strips/marks or pointer merged into a
+  run` - something thicker than a pointer line is in the zone
+  (framing shifted: strips or marks reaching past the rim), or the
+  pointer smeared into a strip-height blob (focus/exposure).
+- `pointer offset D sectors out of range (ptrY=.. stripY=..
+  sectorPx=..)` - the pointer was measured but sits ~half a sector
+  from the decoded strip's centre: wrong strip decoded, geometry
+  scaled wrong (SECTOR_CELLS/CAL_CELL_PX), or a sign issue - check
+  `CIRCLE_FINE_FLIP`.
+
+One 5-min sector is 7.4 mm; if the pointer is located to
 ~0.2 px at ~13 px/cell, the fine resolution is ~0.05 sector = ~15
 arcsec of HA - about 20x the coarse step.
 
@@ -367,8 +388,10 @@ Requirements and knobs:
 - Exposure matters more than for the coarse code: the pointer line is
   1-2 px tall, so it needs real contrast (`/debug` band stats, dark
   well under ~100).
-- `/debug` reports `fine=<hits>/<misses> last_delta=<last offset>` to
-  verify it engages; `/bench` prints `fine=` when it measures one.
+- `/debug` reports `fine=<hits>/<misses> last_delta=<last offset>` and
+  `fine_err=<last reason>` to verify it engages; `/bench` prints
+  `fine=` when it measures one; the serial log prints the reason on
+  every coarse fallback.
 - Consumers only parsing `VALUE` (push_to.py, the INDI driver) get the
   fine value with no changes; `/raw` stays code-only.
 

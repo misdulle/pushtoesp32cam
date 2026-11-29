@@ -378,6 +378,12 @@ int findWidestDarkRun(const uint8_t* v, int len, uint8_t thr, int* width_out) {
   run / data windows. push_to.py shows it verbatim.
 */
 char decodeErr[112];
+/*
+  Last fine-reading failure reason (cleared on fine success). Shown as
+  a FINE_ERR= line in /pos when FINE=0 and in /debug; /pos consumers
+  ignore unknown lines (they scan for VALUE=), so it is safe to add.
+*/
+char fineErr[128];
 
 bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
   if (delta_out) *delta_out = NAN;   /* fine offset in sectors */
@@ -562,18 +568,30 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
     as an offset from the decoded strip's centre, in sectors. Only
     runs THINNER than a strip count (the pointer line is 1-2 px in the
     real framing; a strip is >= 0.7 cells tall) and the run nearest
-    mid-FOV height wins -- the pointer is mounted there.
+    mid-FOV height wins -- the pointer is mounted there. Every
+    failure gets a reason in fineErr (shown as FINE_ERR= in /pos when
+    FINE=0, and in /debug), with the numbers that matter:
+    zone-in-frame / coverage vs threshold / run heights / delta range.
   */
   float delta = NAN;
+  fineErr[0] = 0;
   int pStart = (int)(POINTER_COL_START * w / 640.0f + 0.5f);
   int pEnd = (int)(POINTER_COL_END * w / 640.0f + 0.5f);
   int pcols = pEnd - pStart;
-  if (pStart >= 0 && pcols > 0 && pEnd <= w) {
+  if (pStart < 0 || pcols <= 0 || pEnd > w) {
+    snprintf(fineErr, sizeof(fineErr),
+             "pointer zone %d..%d out of frame %dx%d - full-anatomy "
+             "framing (CAL~13) needed for fine",
+             pStart, pEnd, w, h);
+  } else {
     int minCovP = (int)(0.70f * pcols);
     if (minCovP < 1) minCovP = 1;
     int prs = -1;
     long bestDistP = -1;
     int ptrY0 = -1, ptrY1 = -1;
+    int pzMaxCov = 0;      /* best pointer-zone coverage seen */
+    int maxThinH = 0;      /* tallest thin (pointer-like) run seen */
+    int maxTallH = 0;      /* tallest run rejected as strip-like */
     for (int y = 0; y <= h; y++) {
       bool good = false;
       if (y < h) {
@@ -582,12 +600,14 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
         for (int x = pStart; x < pEnd; x++) {
           if (line[x] <= globThr) cov++;
         }
+        if (cov > pzMaxCov) pzMaxCov = cov;
         good = cov >= minCovP;
       }
       if (good && prs < 0) {
         prs = y;
       } else if (!good && prs >= 0) {
         if (y - prs < minHeight) {   /* thin run: pointer, not a strip */
+          if (y - prs > maxThinH) maxThinH = y - prs;
           long distP = (long)(prs + y) / 2 - h / 2;
           if (distP < 0) distP = -distP;
           if (bestDistP < 0 || distP < bestDistP) {
@@ -595,11 +615,24 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
             ptrY0 = prs;
             ptrY1 = y;
           }
+        } else if (y - prs > maxTallH) {
+          maxTallH = y - prs;
         }
         prs = -1;
       }
     }
-    if (ptrY0 >= 0) {
+    if (pzMaxCov < minCovP) {
+      snprintf(fineErr, sizeof(fineErr),
+               "pointer zone cols %d..%d: max_cov=%d/%d need=%d thr=%d "
+               "- pointer too faint (exposure?) or not over the zone",
+               pStart, pEnd, pzMaxCov, pcols, minCovP, globThr);
+    } else if (ptrY0 < 0) {
+      snprintf(fineErr, sizeof(fineErr),
+               "pointer zone: dark runs but none thin (thin_max=%dpx, "
+               "rejected_up_to=%dpx, strip_min=%dpx) - zone covers "
+               "strips/marks or pointer merged into a run",
+               maxThinH, maxTallH, minHeight);
+    } else {
       float ptrY = 0.5f * (ptrY0 + ptrY1 - 1);
       float stripY = 0.5f * (stripY0 + stripY1 - 1);
       float sectorPx = pitch * SECTOR_CELLS;
@@ -608,7 +641,13 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
       delta = -delta;
 #endif
       /* Sanity: the pointer belongs to the decoded strip's sector. */
-      if (delta > 0.55f || delta < -0.55f) delta = NAN;
+      if (delta > 0.55f || delta < -0.55f) {
+        snprintf(fineErr, sizeof(fineErr),
+                 "pointer offset %.2f sectors out of range "
+                 "(ptrY=%.1f stripY=%.1f sectorPx=%.1f)",
+                 delta, ptrY, stripY, sectorPx);
+        delta = NAN;
+      }
     }
   }
   if (delta_out) *delta_out = delta;
@@ -638,6 +677,9 @@ bool decodeCircle(int* code_out, float* delta_out) {
        lastGetMs, lastDecodeMs, (int)ok, ok ? *code_out : -1,
        ok && delta_out && !isnan(*delta_out) ?
        String(*delta_out, 3).c_str() : "none");
+  if (ok && delta_out && isnan(*delta_out) && fineErr[0]) {
+    VLOG("[decode] fine: %s\n", fineErr);
+  }
   return ok;
 }
 
@@ -714,6 +756,10 @@ void handlePos() {
   msg += "\nVALUE=";
   msg += String(value, 5);
   msg += "\nFINE=" + String(fine ? 1 : 0);
+  if (!fine && fineErr[0]) {
+    msg += "\nFINE_ERR=";
+    msg += fineErr;      /* why the pointer was not measured */
+  }
   msg += "\n";
   reply(200, msg);
 }
@@ -854,6 +900,9 @@ void handleDebug() {
   msg += "fine=" + String(fineCount) + "/" + String(fineMiss) +
          " last_delta=";
   msg += fineSeen ? String(lastFineDelta, 3) : String("none");
+  msg += "\n";
+  msg += "fine_err=";
+  msg += fineErr[0] ? fineErr : "none";
   msg += "\n";
 #if LWIP_STATS && TCP_STATS
   /*
