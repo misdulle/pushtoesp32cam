@@ -220,9 +220,14 @@ def build(args):
         nbr_txt = ('; codes %s in view' % '/'.join(nbrs)) if nbrs else ''
         # caption: 2 lines so adjacent-column captions never overlap;
         # line 1 = coarse VALUE (whole strip) + FINE (code + pointer,
-        # what /pos should return with FINE=1), line 2 = the details
+        # what /pos should return with FINE=1), line 2 = the details.
+        # Fine delta sign: the strip for `code` sits at cy + d (d > 0 =
+        # BELOW the pointer, y grows downward) and codes advance
+        # downward (+1 per sector, the k=+1 neighbour), so the pointer
+        # offset from that strip's centre is -d/SECTOR_MM -- matching
+        # the decoder's delta = dir * (ptrY - stripY) / sectorPx.
         cap_y = fy1 + 5.0
-        fine = expected_value(code, args.wrap, d / SECTOR_MM)
+        fine = expected_value(code, args.wrap, -d / SECTOR_MM)
         b.append('<text x="%g" y="%g" font-size="2.3" font-family="Helvetica,'
                  ' Arial, sans-serif" fill="black">'
                  'F%d: expect CODE=%d  VALUE=%s  FINE=%s'
@@ -300,7 +305,7 @@ def main():
         print('  F%-2d pointer %+.2f mm from nearest strip centre -> '
               'CODE=%3d  VALUE=%s  FINE=%s%s'
               % (fi, d, code, fmt_hm(expected_value(code, args.wrap)),
-                 fmt_hm(expected_value(code, args.wrap, d / SECTOR_MM)),
+                 fmt_hm(expected_value(code, args.wrap, -d / SECTOR_MM)),
                  ('  (also in view: %s)' % '/'.join(nbrs)) if nbrs else ''))
 
 
