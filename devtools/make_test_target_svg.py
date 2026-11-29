@@ -116,6 +116,20 @@ def expected_value(code, wrap, delta_sectors=0.0):
     return v
 
 
+def fmt_hm(v):
+    """Hours (HA) or degrees (DEC) -> 'HH:MM.xxxx' (human-readable).
+    Note: /pos itself still answers decimal VALUE=; this formatting is
+    for the printed labels only."""
+    sign = '-' if v < 0 else ''
+    a = -v if v < 0 else v
+    units = int(a)
+    mins = (a - units) * 60.0
+    if mins >= 59.99995:          # rounding must not give MM=60
+        units += 1
+        mins = 0.0
+    return '%s%02d:%07.4f' % (sign, units, mins)   # MM.xxxx = 7 chars
+
+
 def rect(b, x, y, w, h, fx0, fy0, fx1, fy1, fill='black'):
     c = clip(x, y, w, h, fx0, fy0, fx1, fy1)
     if c:
@@ -209,12 +223,13 @@ def build(args):
         # what /pos should return with FINE=1), line 2 = the details
         cap_y = fy1 + 5.0
         fine = expected_value(code, args.wrap, d / SECTOR_MM)
-        b.append('<text x="%g" y="%g" font-size="2.5" font-family="Helvetica,'
+        b.append('<text x="%g" y="%g" font-size="2.3" font-family="Helvetica,'
                  ' Arial, sans-serif" fill="black">'
-                 'F%d: expect CODE=%d  VALUE=%.5f  FINE=%.5f'
+                 'F%d: expect CODE=%d  VALUE=%s  FINE=%s'
                  '</text>' % (fx0, cap_y, i + 1, code,
-                              expected_value(code, args.wrap), fine))
-        b.append('<text x="%g" y="%g" font-size="2.5" font-family="Helvetica,'
+                              fmt_hm(expected_value(code, args.wrap)),
+                              fmt_hm(fine)))
+        b.append('<text x="%g" y="%g" font-size="2.3" font-family="Helvetica,'
                  ' Arial, sans-serif" fill="#555555">'
                  '(pointer %+.2f mm%s)'
                  '</text>' % (fx0, cap_y + 3.5, d, nbr_txt))
@@ -283,9 +298,9 @@ def main():
           % (args.fov_w, args.fov_h))
     for (fi, d, code, nbrs) in expected:
         print('  F%-2d pointer %+.2f mm from nearest strip centre -> '
-              'CODE=%3d  VALUE=%.5f  FINE=%.5f%s'
-              % (fi, d, code, expected_value(code, args.wrap),
-                 expected_value(code, args.wrap, d / SECTOR_MM),
+              'CODE=%3d  VALUE=%s  FINE=%s%s'
+              % (fi, d, code, fmt_hm(expected_value(code, args.wrap)),
+                 fmt_hm(expected_value(code, args.wrap, d / SECTOR_MM)),
                  ('  (also in view: %s)' % '/'.join(nbrs)) if nbrs else ''))
 
 
