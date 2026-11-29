@@ -105,6 +105,12 @@ MARK_FRAC_SHORT = 1.0 / 3.0       # 1-min ticks: ~D/3 (measured 2.844/7.4)
 # decoder returns no delta and the value stays coarse.
 POINTER_COL_START = 545           # scan start (just right of VSEP at rim 529)
 SECTOR_CELLS = 14.056             # 5-min spacing / cell = 7.4 / 0.5265
+# Pointer-zone processing (mirrors the sketch / /finecal knobs): the
+# zone gets its OWN Otsu threshold (engraved brass contrast differs
+# from the printed codes), plus the coverage/thin-run knobs.
+PZ_COV_FRAC = 0.70                # min dark coverage fraction per row
+PZ_THIN_FRAC = 0.70               # max run height (x cell) for 'thin'
+PZ_DARK_FRAC = 0.002              # sanity: zone must be >=0.2% dark
 
 
 def gray_from_code(n):
@@ -230,7 +236,9 @@ def gray_to_binary(g):
     return g & ((1 << N_BITS) - 1)
 
 
-def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None):
+def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None,
+           pz_cov_frac=PZ_COV_FRAC, pz_thin_frac=PZ_THIN_FRAC,
+           pz_thr_override=0):
     """Radial-strip decode: locate the strip's row window (coverage per
     row over the code-band columns, run nearest mid-height), then run
     the 1-D pipeline along the radius, then measure the pointer line's
@@ -245,7 +253,6 @@ def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None):
         for x in range(x0, x1):
             hist[row[x]] += 1
     thr = otsu(hist, ncols * h)
-    glob_thr = thr            # saved for the pointer measurement
 
     # Strip rows: dark coverage per row within the code band. The
     # marker alone (code 0, no dark data cells) gives 12/27 = 0.44 of
@@ -320,9 +327,12 @@ def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None):
         if avg <= bit_thr:
             gray |= 1 << (N_BITS - 1 - i)
 
-    # Fine reading: thin dark runs (height < min_h, i.e. the pointer,
-    # not a strip) in the pointer-zone columns (from just right of
-    # VSEP to the right frame border), nearest mid-height.
+    # Fine reading: thin dark runs (height < thin limit, i.e. the
+    # pointer, not a strip) in the pointer-zone columns (from just
+    # right of VSEP to the right frame border), nearest mid-height.
+    # The zone gets its OWN threshold (Otsu over the zone's pixels or
+    # a manual override) - its contrast (engraved brass) can differ
+    # from the printed codes'.
     delta = None
     if pointer_cols is None:
         p0 = int(POINTER_COL_START * w / 640.0 + 0.5)
@@ -330,7 +340,19 @@ def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None):
     else:
         p0, p1 = pointer_cols
     if 0 <= p0 and 0 < p1 - p0 and p1 <= w:
-        min_cov_p = max(1, int(0.70 * (p1 - p0)))
+        pz_hist = [0] * 256
+        for y in range(h):
+            row = pix[y]
+            for x in range(p0, p1):
+                pz_hist[row[x]] += 1
+        pz_total = (p1 - p0) * h
+        pz_thr = pz_thr_override if pz_thr_override > 0 else \
+            otsu(pz_hist, pz_total)
+        pz_dark = sum(pz_hist[:pz_thr + 1])
+        if pz_dark < PZ_DARK_FRAC * pz_total:    # no pointer ink
+            return gray_to_binary(gray), None
+        min_cov_p = max(1, int(pz_cov_frac * (p1 - p0)))
+        thin_max = max(1, int(pz_thin_frac * cal_cell_px))
         prs = -1
         best_run = None
         for y in range(h + 1):
@@ -339,13 +361,13 @@ def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None):
                 row = pix[y]
                 cov = 0
                 for x in range(p0, p1):
-                    if row[x] <= glob_thr:
+                    if row[x] <= pz_thr:
                         cov += 1
                 good = cov >= min_cov_p
             if good and prs < 0:
                 prs = y
             elif not good and prs >= 0:
-                if y - prs < min_h:      # thin run: pointer, not a strip
+                if y - prs < thin_max:   # thin run: pointer, not a strip
                     dist = abs((prs + y) // 2 - h // 2)
                     if best_run is None or dist < best_run[0]:
                         best_run = (dist, prs, y)

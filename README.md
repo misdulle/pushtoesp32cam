@@ -257,6 +257,11 @@ numbers that matter for fixing it:
   with `?all=1` sweeps the whole ladder. `fps_max` is the continuous
   rate; the working default is SVGA (800x600, ~5.6 fps measured on the
   OV3660 - the biggest image meeting the 5 fps target).
+- `GET /finecal` -> pointer-zone processing knobs (see "Fine
+  reading"): `?thr=N` manual zone threshold (0 = auto Otsu), `?cov=F`
+  min row coverage, `?thin=F` thin-run limit, `?default=1` restores;
+  all NVS-persisted. For tuning the engraved-brass band against real
+  images without reflashing.
 - `GET /flip` -> sensor orientation: `?v=1` fixes an upside-down
   (vertically mirrored) `/jpg` - common on OV3660 modules; `?h=1`
   mirrors horizontally; both persisted (NVS) and re-applied on
@@ -340,7 +345,24 @@ fixed pointer line sits inside that sector: after the code decodes,
 the sketch scans the POINTER ZONE (the columns from just right of the
 VSEP line to the RIGHT FRAME BORDER -- `POINTER_COL_START 545` at the
 640-column reference, scaled by width/640 like the rest; the pointer
-runs from VSEP to the border, so it is the only ink there), finds the thin
+runs from VSEP to the border, so it is the only ink there) with its
+OWN threshold -- an Otsu over the zone's own pixels, NOT the
+strip-column threshold, because the codes are printed (predictable
+contrast) while the graduations and pointer are engraved on brass
+(different background/contrast). If that still misbehaves on real
+brass images, `GET /finecal` tunes it live (NVS-persisted, no
+reflash):
+
+- `?thr=N` - manual pointer-zone threshold (0 = auto Otsu, default)
+- `?cov=F` - min dark coverage fraction of the zone's columns for a
+  pointer row (default 0.70); lower it (e.g. 0.5) for a faint
+  engraved pointer
+- `?thin=F` - max run height in cells that still counts as the thin
+  pointer (default 0.70 = the strip filter); raise it if the engraved
+  line renders thicker
+- `?default=1` - restore all three
+
+It then finds the thin
 dark run (thinner than 0.7 cell, so strips never qualify) nearest
 mid-height -- the pointer is mounted there -- and converts its height
 offset from the decoded strip's centre into sectors using the MEASURED
@@ -360,14 +382,18 @@ naming the exact fine stage that failed, with the numbers to fix it:
   (CAL~13) needed for fine` - the pointer zone lies outside the
   frame (close framing): coarse by design until you reframe/`/celpx`.
 - `pointer zone cols X..Y: max_cov=a/b need=c thr=d - pointer too
-  faint (exposure?) or not over the zone` - no row of the zone is
-  dark enough: raise exposure, check the pointer actually crosses
-  the zone in `/jpg`.
+  faint (exposure?) or not over the zone (/finecal cov=/thr=)` - no
+  row of the zone is dark enough: raise exposure, check the pointer
+  actually crosses the zone in `/jpg`, or retune with `/finecal`.
+- `pointer zone: too few dark px (a/b thr=c) - pointer not over the
+  zone or contrast too low (/finecal?thr=)` - the zone's own
+  threshold found almost no ink (<0.2%): very low contrast engraved
+  pointer - try a manual `/finecal?thr=`.
 - `pointer zone: dark runs but none thin (thin_max=.. rejected_up_to=..
-  strip_min=..) - zone covers strips/marks or pointer merged into a
-  run` - something thicker than a pointer line is in the zone
-  (framing shifted: strips or marks reaching past the rim), or the
-  pointer smeared into a strip-height blob (focus/exposure).
+  thin_limit=..) - zone covers strips/marks or pointer merged into a
+  run (/finecal thin=)` - something thicker than a pointer line is in
+  the zone (framing shifted: strips or marks reaching past the rim),
+  or the pointer smeared into a strip-height blob (focus/exposure).
 - `pointer offset D sectors out of range (ptrY=.. stripY=..
   sectorPx=..)` - the pointer was measured but sits ~half a sector
   from the decoded strip's centre: wrong strip decoded, geometry

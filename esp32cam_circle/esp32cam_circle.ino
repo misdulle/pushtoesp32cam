@@ -178,6 +178,23 @@
 #ifndef CIRCLE_FINE_FLIP
 #define CIRCLE_FINE_FLIP 0
 #endif
+/*
+  Fine-reading processing parameters for the pointer zone. The codes
+  are PRINTED (high contrast, predictable) but the graduations and the
+  pointer are ENGRAVED on brass - contrast and background level can
+  differ, so the pointer zone gets its own threshold and its own
+  knobs. All three are runtime-tunable (and NVS-persisted) via
+  GET /finecal: ?cov=F (min dark coverage fraction of the zone's
+  columns for a pointer row), ?thin=F (max run height in cells for the
+  pointer to count as thin), ?thr=N (manual zone threshold, 0 = auto
+  Otsu over the zone's own pixels), ?default=1 restores these.
+*/
+#ifndef POINTER_COV_FRAC
+#define POINTER_COV_FRAC 0.70f
+#endif
+#ifndef POINTER_THIN_FRAC
+#define POINTER_THIN_FRAC 0.70f
+#endif
 
 const char* WIFI_SSID = "your-ssid";
 const char* WIFI_PASS = "your-password";
@@ -225,6 +242,11 @@ bool fineSeen = false;
 */
 int sensorVflip = 0;
 int sensorHmirror = 0;
+/* Pointer-zone processing parameters (GET /finecal, NVS-persisted). */
+float pzCovFrac = POINTER_COV_FRAC;
+float pzThinFrac = POINTER_THIN_FRAC;
+int pzThrOverride = 0;     /* 0 = auto: Otsu over the zone's pixels */
+int lastPzThr = -1;
 unsigned long lastGetMs = 0;
 unsigned long lastDecodeMs = 0;
 unsigned long wifiDisc = 0;
@@ -443,8 +465,6 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
     for (int x = cStart; x < cEnd; x++) hist[line[x]]++;
   }
   int thr = otsuThreshold(hist, cols * h);
-  /* Saved for the fine reading: the profile Otsu below overwrites thr. */
-  int globThr = thr;
 
   /* Pass 2: dark coverage per row within the strip columns. */
   for (int y = 0; y < h; y++) {
@@ -611,69 +631,97 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
              "framing (CAL~13) needed for fine",
              pStart, pEnd, w, h);
   } else {
-    int minCovP = (int)(0.70f * pcols);
-    if (minCovP < 1) minCovP = 1;
-    int prs = -1;
-    long bestDistP = -1;
-    int ptrY0 = -1, ptrY1 = -1;
-    int pzMaxCov = 0;      /* best pointer-zone coverage seen */
-    int maxThinH = 0;      /* tallest thin (pointer-like) run seen */
-    int maxTallH = 0;      /* tallest run rejected as strip-like */
-    for (int y = 0; y <= h; y++) {
-      bool good = false;
-      if (y < h) {
-        const uint8_t* line = fb->buf + (size_t)y * w;
-        int cov = 0;
-        for (int x = pStart; x < pEnd; x++) {
-          if (line[x] <= globThr) cov++;
-        }
-        if (cov > pzMaxCov) pzMaxCov = cov;
-        good = cov >= minCovP;
-      }
-      if (good && prs < 0) {
-        prs = y;
-      } else if (!good && prs >= 0) {
-        if (y - prs < minHeight) {   /* thin run: pointer, not a strip */
-          if (y - prs > maxThinH) maxThinH = y - prs;
-          long distP = (long)(prs + y) / 2 - h / 2;
-          if (distP < 0) distP = -distP;
-          if (bestDistP < 0 || distP < bestDistP) {
-            bestDistP = distP;
-            ptrY0 = prs;
-            ptrY1 = y;
-          }
-        } else if (y - prs > maxTallH) {
-          maxTallH = y - prs;
-        }
-        prs = -1;
-      }
+    /*
+      The pointer zone gets its OWN threshold: the graduations and
+      pointer are engraved on brass (different contrast/background
+      than the printed codes), so do NOT reuse the strip-column
+      threshold. Otsu over the zone's own pixels, or a manual
+      override (/finecal?thr=N).
+    */
+    memset(hist, 0, sizeof(hist));
+    for (int y = 0; y < h; y++) {
+      const uint8_t* line = fb->buf + (size_t)y * w;
+      for (int x = pStart; x < pEnd; x++) hist[line[x]]++;
     }
-    if (pzMaxCov < minCovP) {
+    long pzTotal = (long)pcols * h;
+    int pzThr = pzThrOverride > 0 ? pzThrOverride
+                                  : otsuThreshold(hist, (int)pzTotal);
+    lastPzThr = pzThr;
+    long pzDark = 0;
+    for (int v = 0; v <= pzThr; v++) pzDark += hist[v];
+    int minCovP = (int)(pzCovFrac * pcols);
+    if (minCovP < 1) minCovP = 1;
+    int thinMax = (int)(pzThinFrac * cellPx);
+    if (thinMax < 1) thinMax = 1;
+    if (pzDark * 500 < pzTotal) {   /* < 0.2% dark: no pointer ink */
       snprintf(fineErr, sizeof(fineErr),
-               "pointer zone cols %d..%d: max_cov=%d/%d need=%d thr=%d "
-               "- pointer too faint (exposure?) or not over the zone",
-               pStart, pEnd, pzMaxCov, pcols, minCovP, globThr);
-    } else if (ptrY0 < 0) {
-      snprintf(fineErr, sizeof(fineErr),
-               "pointer zone: dark runs but none thin (thin_max=%dpx, "
-               "rejected_up_to=%dpx, strip_min=%dpx) - zone covers "
-               "strips/marks or pointer merged into a run",
-               maxThinH, maxTallH, minHeight);
+               "pointer zone: too few dark px (%ld/%ld thr=%d) - pointer "
+               "not over the zone or contrast too low (/finecal?thr=)",
+               pzDark, pzTotal, pzThr);
     } else {
-      float ptrY = 0.5f * (ptrY0 + ptrY1 - 1);
-      float stripY = 0.5f * (stripY0 + stripY1 - 1);
-      float sectorPx = pitch * SECTOR_CELLS;
-      delta = (ptrY - stripY) / sectorPx;
-#if CIRCLE_FINE_FLIP
-      delta = -delta;
-#endif
-      /* Sanity: the pointer belongs to the decoded strip's sector. */
-      if (delta > 0.55f || delta < -0.55f) {
+      int prs = -1;
+      long bestDistP = -1;
+      int ptrY0 = -1, ptrY1 = -1;
+      int pzMaxCov = 0;      /* best pointer-zone coverage seen */
+      int maxThinH = 0;      /* tallest thin (pointer-like) run seen */
+      int maxTallH = 0;      /* tallest run rejected as strip-like */
+      for (int y = 0; y <= h; y++) {
+        bool good = false;
+        if (y < h) {
+          const uint8_t* line = fb->buf + (size_t)y * w;
+          int cov = 0;
+          for (int x = pStart; x < pEnd; x++) {
+            if (line[x] <= pzThr) cov++;
+          }
+          if (cov > pzMaxCov) pzMaxCov = cov;
+          good = cov >= minCovP;
+        }
+        if (good && prs < 0) {
+          prs = y;
+        } else if (!good && prs >= 0) {
+          if (y - prs < thinMax) {   /* thin run: pointer, not a strip */
+            if (y - prs > maxThinH) maxThinH = y - prs;
+            long distP = (long)(prs + y) / 2 - h / 2;
+            if (distP < 0) distP = -distP;
+            if (bestDistP < 0 || distP < bestDistP) {
+              bestDistP = distP;
+              ptrY0 = prs;
+              ptrY1 = y;
+            }
+          } else if (y - prs > maxTallH) {
+            maxTallH = y - prs;
+          }
+          prs = -1;
+        }
+      }
+      if (pzMaxCov < minCovP) {
         snprintf(fineErr, sizeof(fineErr),
-                 "pointer offset %.2f sectors out of range "
-                 "(ptrY=%.1f stripY=%.1f sectorPx=%.1f)",
-                 delta, ptrY, stripY, sectorPx);
-        delta = NAN;
+                 "pointer zone cols %d..%d: max_cov=%d/%d need=%d thr=%d "
+                 "- pointer too faint (exposure?) or not over the zone "
+                 "(/finecal cov=/thr=)",
+                 pStart, pEnd, pzMaxCov, pcols, minCovP, pzThr);
+      } else if (ptrY0 < 0) {
+        snprintf(fineErr, sizeof(fineErr),
+                 "pointer zone: dark runs but none thin (thin_max=%dpx, "
+                 "rejected_up_to=%dpx, thin_limit=%dpx) - zone covers "
+                 "strips/marks or pointer merged into a run (/finecal thin=)",
+                 maxThinH, maxTallH, thinMax);
+      } else {
+        float ptrY = 0.5f * (ptrY0 + ptrY1 - 1);
+        float stripY = 0.5f * (stripY0 + stripY1 - 1);
+        float sectorPx = pitch * SECTOR_CELLS;
+        delta = (ptrY - stripY) / sectorPx;
+  #if CIRCLE_FINE_FLIP
+        delta = -delta;
+  #endif
+        /* Sanity: the pointer belongs to the decoded strip's sector. */
+        if (delta > 0.55f || delta < -0.55f) {
+          snprintf(fineErr, sizeof(fineErr),
+                   "pointer offset %.2f sectors out of range "
+                   "(ptrY=%.1f stripY=%.1f sectorPx=%.1f)",
+                   delta, ptrY, stripY, sectorPx);
+          delta = NAN;
+        }
       }
     }
   }
@@ -933,6 +981,10 @@ void handleDebug() {
   msg += "fine_err=";
   msg += fineErr[0] ? fineErr : "none";
   msg += "\n";
+  msg += "finecal cov=" + String(pzCovFrac, 2) + " thin=" +
+         String(pzThinFrac, 2) + " thr=";
+  msg += pzThrOverride > 0 ? String(pzThrOverride) : String("auto");
+  msg += " last_pz_thr=" + String(lastPzThr) + "\n";
 #if LWIP_STATS && TCP_STATS
   /*
     tcp_xmit = retransmitted TCP segments since boot. Growing fast =
@@ -1179,6 +1231,75 @@ void handleFlip() {
   }
   String msg = "VFLIP=" + String(sensorVflip);
   msg += "\nHMIRROR=" + String(sensorHmirror);
+  msg += changed ? "\n(saved)\n" : "\n";
+  reply(200, msg);
+}
+
+/*
+  Pointer-zone processing parameters (see POINTER_COV_FRAC above):
+  GET /finecal reports, ?cov=F / ?thin=F / ?thr=N set (NVS-persisted),
+  ?default=1 restores the compile-time defaults. For the engraved
+  brass graduations/pointer whose contrast differs from the printed
+  codes: ?thr=0 (default) = auto Otsu over the zone's own pixels,
+  ?thr=N = manual threshold; ?cov= lowers the per-row dark-coverage
+  bar if the engraved pointer is faint; ?thin= widens the thin-run
+  limit if the engraved pointer line is thicker than ~0.7 cell.
+*/
+void handleFineCal() {
+  bool changed = false;
+  bool bad = false;
+  String err;
+  if (server.hasArg("default")) {
+    pzCovFrac = POINTER_COV_FRAC;
+    pzThinFrac = POINTER_THIN_FRAC;
+    pzThrOverride = 0;
+    prefs.putFloat("pzcov", pzCovFrac);
+    prefs.putFloat("pzthin", pzThinFrac);
+    prefs.putInt("pzthr", pzThrOverride);
+    reply(200, "POINTER_ZONE defaults restored\n");
+    return;
+  }
+  if (server.hasArg("cov")) {
+    float v = server.arg("cov").toFloat();
+    if (v < 0.10f || v > 0.95f) {
+      bad = true;
+      err = "ERROR=cov out of range (0.10..0.95)\n";
+    } else {
+      pzCovFrac = v;
+      prefs.putFloat("pzcov", v);
+      changed = true;
+    }
+  }
+  if (!bad && server.hasArg("thin")) {
+    float v = server.arg("thin").toFloat();
+    if (v < 0.1f || v > 1.5f) {
+      bad = true;
+      err = "ERROR=thin out of range (0.1..1.5 x cell)\n";
+    } else {
+      pzThinFrac = v;
+      prefs.putFloat("pzthin", v);
+      changed = true;
+    }
+  }
+  if (!bad && server.hasArg("thr")) {
+    int v = server.arg("thr").toInt();
+    if (v < 0 || v > 255) {
+      bad = true;
+      err = "ERROR=thr out of range (0=auto, 1..255)\n";
+    } else {
+      pzThrOverride = v;
+      prefs.putInt("pzthr", v);
+      changed = true;
+    }
+  }
+  if (bad) {
+    reply(400, err);
+    return;
+  }
+  String msg = "POINTER_ZONE cov=" + String(pzCovFrac, 2) +
+               " thin=" + String(pzThinFrac, 2) + " thr=";
+  msg += pzThrOverride > 0 ? String(pzThrOverride) : String("auto");
+  msg += " last_thr=" + String(lastPzThr);
   msg += changed ? "\n(saved)\n" : "\n";
   reply(200, msg);
 }
@@ -1458,8 +1579,15 @@ void setup() {
   sensorHmirror = prefs.getInt("hmirror", 0);
   if (sensorVflip != 0 && sensorVflip != 1) sensorVflip = 0;
   if (sensorHmirror != 0 && sensorHmirror != 1) sensorHmirror = 0;
-  VLOG("[nvs] CAL_CELL_PX=%d vflip=%d hmirror=%d\n",
-       cellPx640, sensorVflip, sensorHmirror);
+  pzCovFrac = prefs.getFloat("pzcov", POINTER_COV_FRAC);
+  pzThinFrac = prefs.getFloat("pzthin", POINTER_THIN_FRAC);
+  pzThrOverride = prefs.getInt("pzthr", 0);
+  if (pzCovFrac < 0.10f || pzCovFrac > 0.95f) pzCovFrac = POINTER_COV_FRAC;
+  if (pzThinFrac < 0.1f || pzThinFrac > 1.5f) pzThinFrac = POINTER_THIN_FRAC;
+  if (pzThrOverride < 0 || pzThrOverride > 255) pzThrOverride = 0;
+  VLOG("[nvs] CAL_CELL_PX=%d vflip=%d hmirror=%d pz_cov=%.2f pz_thin=%.2f "
+       "pz_thr=%d\n", cellPx640, sensorVflip, sensorHmirror,
+       pzCovFrac, pzThinFrac, pzThrOverride);
   VLOG("=== esp32cam_circle boot: axis=%s verbose-serial=%d ===\n",
        (CIRCLE_AXIS == AXIS_HA) ? "HA" : "DEC", VERBOSE_SERIAL);
 
@@ -1526,6 +1654,7 @@ void setup() {
   ROUTE("/led", handleLed);
   ROUTE("/celpx", handleCellPx);
   ROUTE("/flip", handleFlip);
+  ROUTE("/finecal", handleFineCal);
   ROUTE("/init", handleReinit);
   server.begin();
   VLOG("[http] web server up on port 80, initializing camera\n");
