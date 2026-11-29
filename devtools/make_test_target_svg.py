@@ -202,6 +202,18 @@ def build(args):
                      MARK_FRAC_SHORT_D * SECTOR_MM, MARK_W_MM,
                      fx0, fy0, fx1, fy1)
 
+        # code numbers just LEFT of the FOV frame (outside the scene,
+        # so they never enter the camera view), one per strip visible
+        # in the frame, vertically aligned with the strip's centre
+        for k in (-1, 0, 1):
+            ycl = cy + d + k * SECTOR_MM
+            if (ycl - STRIP_HEIGHT_MM / 2.0 < fy1 and
+                    ycl + STRIP_HEIGHT_MM / 2.0 > fy0):
+                b.append('<text x="%g" y="%g" font-size="2.0" '
+                         'font-family="Helvetica, Arial, sans-serif" '
+                         'text-anchor="end" fill="#555555">%d</text>'
+                         % (fx0 - 1.0, ycl + 0.7, (code + k) % args.wrap))
+
         # VSEP: vertical separator between the mobile part (codes +
         # graduations) and the fixed part (pointer only, to the right)
         rim_x = fx0 + RIM_MM

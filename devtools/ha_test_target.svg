@@ -23,6 +23,9 @@
 <rect x="59.1929" y="52.2705" width="2.46667" height="0.3" fill="black"/>
 <rect x="59.1929" y="55.2305" width="2.46667" height="0.3" fill="black"/>
 <rect x="59.1929" y="56.7105" width="2.46667" height="0.3" fill="black"/>
+<text x="39" y="39.8005" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">287</text>
+<text x="39" y="47.2005" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">0</text>
+<text x="39" y="54.6005" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">1</text>
 <rect x="61.6596" y="40" width="0.3" height="19.661" fill="black"/>
 <rect x="61.6596" y="49.7305" width="4.555" height="0.2" fill="black"/>
 <text x="40" y="64.661" font-size="2.3" font-family="Helvetica, Arial, sans-serif" fill="black">F1: expect CODE=0  VALUE=00:00.0000  FINE=00:02.2500</text>
@@ -48,6 +51,9 @@
 <rect x="154.193" y="53.0105" width="2.46667" height="0.3" fill="black"/>
 <rect x="154.193" y="55.9705" width="2.46667" height="0.3" fill="black"/>
 <rect x="154.193" y="57.4505" width="2.46667" height="0.3" fill="black"/>
+<text x="134" y="40.5405" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">42</text>
+<text x="134" y="47.9405" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">43</text>
+<text x="134" y="55.3405" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">44</text>
 <rect x="156.66" y="40" width="0.3" height="19.661" fill="black"/>
 <rect x="156.66" y="49.7305" width="4.555" height="0.2" fill="black"/>
 <text x="135" y="64.661" font-size="2.3" font-family="Helvetica, Arial, sans-serif" fill="black">F2: expect CODE=43  VALUE=03:35.0000  FINE=03:36.7500</text>
@@ -74,6 +80,9 @@
 <rect x="59.1929" y="84.7505" width="2.46667" height="0.3" fill="black"/>
 <rect x="59.1929" y="87.7105" width="2.46667" height="0.3" fill="black"/>
 <rect x="59.1929" y="89.1905" width="2.46667" height="0.3" fill="black"/>
+<text x="39" y="72.2805" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">84</text>
+<text x="39" y="79.6805" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">85</text>
+<text x="39" y="87.0805" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">86</text>
 <rect x="61.6596" y="71" width="0.3" height="19.661" fill="black"/>
 <rect x="61.6596" y="80.7305" width="4.555" height="0.2" fill="black"/>
 <text x="40" y="95.661" font-size="2.3" font-family="Helvetica, Arial, sans-serif" fill="black">F3: expect CODE=85  VALUE=07:05.0000  FINE=07:06.2500</text>
@@ -100,6 +109,9 @@
 <rect x="154.193" y="85.4905" width="2.46667" height="0.3" fill="black"/>
 <rect x="154.193" y="88.4505" width="2.46667" height="0.3" fill="black"/>
 <rect x="154.193" y="89.9305" width="2.46667" height="0.3" fill="black"/>
+<text x="134" y="73.0205" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">126</text>
+<text x="134" y="80.4205" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">127</text>
+<text x="134" y="87.8205" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">128</text>
 <rect x="156.66" y="71" width="0.3" height="19.661" fill="black"/>
 <rect x="156.66" y="80.7305" width="4.555" height="0.2" fill="black"/>
 <text x="135" y="95.661" font-size="2.3" font-family="Helvetica, Arial, sans-serif" fill="black">F4: expect CODE=127  VALUE=10:35.0000  FINE=10:35.7500</text>
@@ -129,6 +141,9 @@
 <rect x="59.1929" y="115.75" width="2.46667" height="0.3" fill="black"/>
 <rect x="59.1929" y="117.23" width="2.46667" height="0.3" fill="black"/>
 <rect x="59.1929" y="120.19" width="2.46667" height="0.3" fill="black"/>
+<text x="39" y="104.76" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">149</text>
+<text x="39" y="112.16" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">150</text>
+<text x="39" y="119.56" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">151</text>
 <rect x="61.6596" y="102" width="0.3" height="19.661" fill="black"/>
 <rect x="61.6596" y="111.73" width="4.555" height="0.2" fill="black"/>
 <text x="40" y="126.661" font-size="2.3" font-family="Helvetica, Arial, sans-serif" fill="black">F5: expect CODE=150  VALUE=12:30.0000  FINE=12:30.2500</text>
@@ -155,6 +170,9 @@
 <rect x="154.193" y="116.49" width="2.46667" height="0.3" fill="black"/>
 <rect x="154.193" y="117.97" width="2.46667" height="0.3" fill="black"/>
 <rect x="154.193" y="120.93" width="2.46667" height="0.3" fill="black"/>
+<text x="134" y="105.5" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">169</text>
+<text x="134" y="112.9" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">170</text>
+<text x="134" y="120.3" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">171</text>
 <rect x="156.66" y="102" width="0.3" height="19.661" fill="black"/>
 <rect x="156.66" y="111.73" width="4.555" height="0.2" fill="black"/>
 <text x="135" y="126.661" font-size="2.3" font-family="Helvetica, Arial, sans-serif" fill="black">F6: expect CODE=170  VALUE=14:10.0000  FINE=14:09.7500</text>
@@ -187,6 +205,9 @@
 <rect x="56.7756" y="151.19" width="4.884" height="0.3" fill="black"/>
 <rect x="59.1929" y="148.23" width="2.46667" height="0.3" fill="black"/>
 <rect x="59.1929" y="149.71" width="2.46667" height="0.3" fill="black"/>
+<text x="39" y="137.24" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">199</text>
+<text x="39" y="144.64" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">200</text>
+<text x="39" y="152.04" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">201</text>
 <rect x="61.6596" y="133" width="0.3" height="19.661" fill="black"/>
 <rect x="61.6596" y="142.73" width="4.555" height="0.2" fill="black"/>
 <text x="40" y="157.661" font-size="2.3" font-family="Helvetica, Arial, sans-serif" fill="black">F7: expect CODE=200  VALUE=16:40.0000  FINE=16:39.2500</text>
@@ -216,6 +237,9 @@
 <rect x="151.776" y="151.93" width="4.884" height="0.3" fill="black"/>
 <rect x="154.193" y="148.97" width="2.46667" height="0.3" fill="black"/>
 <rect x="154.193" y="150.45" width="2.46667" height="0.3" fill="black"/>
+<text x="134" y="137.98" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">212</text>
+<text x="134" y="145.38" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">213</text>
+<text x="134" y="152.78" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">214</text>
 <rect x="156.66" y="133" width="0.3" height="19.661" fill="black"/>
 <rect x="156.66" y="142.73" width="4.555" height="0.2" fill="black"/>
 <text x="135" y="157.661" font-size="2.3" font-family="Helvetica, Arial, sans-serif" fill="black">F8: expect CODE=213  VALUE=17:45.0000  FINE=17:43.7500</text>
@@ -241,6 +265,9 @@
 <rect x="49.326" y="182.797" width="1.05293" height="0.863478" fill="black"/>
 <rect x="59.1929" y="180.71" width="2.46667" height="0.3" fill="black"/>
 <rect x="59.1929" y="182.19" width="2.46667" height="0.3" fill="black"/>
+<text x="39" y="169.72" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">254</text>
+<text x="39" y="177.12" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">255</text>
+<text x="39" y="184.52" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">256</text>
 <rect x="61.6596" y="164" width="0.3" height="19.661" fill="black"/>
 <rect x="61.6596" y="173.73" width="4.555" height="0.2" fill="black"/>
 <text x="40" y="188.661" font-size="2.3" font-family="Helvetica, Arial, sans-serif" fill="black">F9: expect CODE=255  VALUE=21:15.0000  FINE=21:13.2500</text>
@@ -267,6 +294,9 @@
 <rect x="137.482" y="183.537" width="6.3176" height="0.123478" fill="black"/>
 <rect x="154.193" y="181.45" width="2.46667" height="0.3" fill="black"/>
 <rect x="154.193" y="182.93" width="2.46667" height="0.3" fill="black"/>
+<text x="134" y="170.46" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">286</text>
+<text x="134" y="177.86" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">287</text>
+<text x="134" y="185.26" font-size="2.0" font-family="Helvetica, Arial, sans-serif" text-anchor="end" fill="#555555">0</text>
 <rect x="156.66" y="164" width="0.3" height="19.661" fill="black"/>
 <rect x="156.66" y="173.73" width="4.555" height="0.2" fill="black"/>
 <text x="135" y="188.661" font-size="2.3" font-family="Helvetica, Arial, sans-serif" fill="black">F10: expect CODE=287  VALUE=23:55.0000  FINE=23:52.7500</text>
