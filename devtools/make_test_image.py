@@ -28,7 +28,10 @@ per-row dark coverage over the code-band columns (width-filtered so
 the thin marks are rejected; the pointer never enters the code band),
 strip chosen nearest mid-height (where the pointer sits), radial
 profile along the strip's rows, then
-Otsu -> widest dark run (12-cell marker) -> guard -> 9 windows -> Gray.
+Otsu -> widest dark run (12-cell marker) -> guard -> 9 windows -> Gray,
+then the fine reading: the pointer line's height in the pointer zone
+(thin dark run nearest mid-height, right of the rim) relative to the
+strip's centre, in 5-min sectors, checked against the ground truth.
 Two strips in one frame exercise the "adjacent strips in view" case:
 the full-frame decode returns the strip nearest mid-height (the one
 at the pointer's height); with that strip cropped away the decoder
@@ -89,6 +92,16 @@ POINTER_WIDTH = 3
 MARK_FRAC_SHORT = 2.844 / 4.929   # 1-min marks: 58% of the tic zone
 MARK_FRAC_LONG = 4.848 / 4.929    # 5-min marks: span the tic zone
 
+# Fine reading (mirrors esp32cam_circle.ino): the pointer line's height
+# inside the pointer zone, relative to the decoded strip's centre, in
+# 5-min sectors, refines the coarse code value. The pointer-zone
+# columns are 640-reference constants, scaled by width/640 exactly like
+# the sketch; if they fall outside the frame (close framing) the
+# decoder returns no delta and the value stays coarse.
+POINTER_COL_START = 532
+POINTER_COL_END = 638
+SECTOR_CELLS = 14.056             # 5-min spacing / cell = 7.4 / 0.5265
+
 
 def gray_from_code(n):
     """Code index -> 9-bit Gray word (binary reflected Gray code)."""
@@ -104,7 +117,7 @@ def code_value(n, axis):
     return "%.4f deg" % d
 
 
-def render(codes, cell, cal_cell_px, noise=0, seed=1):
+def render(codes, cell, cal_cell_px, noise=0, seed=1, pointer_shift=0):
     """Return (pix, w, h, strip_rows, band_cols).
 
     strip_rows[k] = (y0, y1) of code k's strip; band_cols = (x0, x1) of
@@ -160,7 +173,7 @@ def render(codes, cell, cal_cell_px, noise=0, seed=1):
     # anchored right ends) and extends rightward across the pointer
     # zone -- parallel to the marks, never crossing the tic band or
     # the code band.
-    yp = h // 2
+    yp = h // 2 + pointer_shift
     hline(yp - POINTER_WIDTH // 2, tics_x1, w, POINTER_WIDTH)
 
     if noise:
@@ -208,10 +221,12 @@ def gray_to_binary(g):
     return g & ((1 << N_BITS) - 1)
 
 
-def decode(pix, w, h, band_cols, cal_cell_px):
+def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None):
     """Radial-strip decode: locate the strip's row window (coverage per
     row over the code-band columns, run nearest mid-height), then run
-    the 1-D pipeline along the radius. Returns the code index or None."""
+    the 1-D pipeline along the radius, then measure the pointer line's
+    height in the pointer zone for the fine offset. Returns
+    (code index or None, delta in sectors or None)."""
     x0, x1 = band_cols
     ncols = x1 - x0
 
@@ -221,6 +236,7 @@ def decode(pix, w, h, band_cols, cal_cell_px):
         for x in range(x0, x1):
             hist[row[x]] += 1
     thr = otsu(hist, ncols * h)
+    glob_thr = thr            # saved for the pointer measurement
 
     # Strip rows: dark coverage per row within the code band. The
     # marker alone (code 0, no dark data cells) gives 12/27 = 0.44 of
@@ -251,7 +267,7 @@ def decode(pix, w, h, band_cols, cal_cell_px):
                     ys, ye = rs, y
             rs = -1
     if ys < 0:
-        return None
+        return None, None
 
     # Radial profile along the strip's rows.
     prof = []
@@ -282,7 +298,7 @@ def decode(pix, w, h, band_cols, cal_cell_px):
                 best_w, best_start = i - cur_start, cur_start
             cur_start = -1
     if best_start < 0 or best_w < 11 * cal_cell_px or best_w > 13 * cal_cell_px:
-        return None
+        return None, None
     pitch = best_w / MARKER_CELLS
     band_start = best_start + best_w + int(GAP_CELLS * pitch + 0.5)
     gray = 0
@@ -290,11 +306,49 @@ def decode(pix, w, h, band_cols, cal_cell_px):
         xa = band_start + int(i * pitch + 0.5)
         xb = band_start + int((i + 1) * pitch + 0.5)
         if xa < 0 or xb <= xa or xb > len(prof):
-            return None
+            return None, None
         avg = sum(prof[xa:xb]) / (xb - xa)
         if avg <= bit_thr:
             gray |= 1 << (N_BITS - 1 - i)
-    return gray_to_binary(gray)
+
+    # Fine reading: thin dark runs (height < min_h, i.e. the pointer,
+    # not a strip) in the pointer-zone columns, nearest mid-height.
+    delta = None
+    if pointer_cols is None:
+        p0 = int(POINTER_COL_START * w / 640.0 + 0.5)
+        p1 = int(POINTER_COL_END * w / 640.0 + 0.5)
+    else:
+        p0, p1 = pointer_cols
+    if 0 <= p0 and 0 < p1 - p0 and p1 <= w:
+        min_cov_p = max(1, int(0.70 * (p1 - p0)))
+        prs = -1
+        best_run = None
+        for y in range(h + 1):
+            good = False
+            if y < h:
+                row = pix[y]
+                cov = 0
+                for x in range(p0, p1):
+                    if row[x] <= glob_thr:
+                        cov += 1
+                good = cov >= min_cov_p
+            if good and prs < 0:
+                prs = y
+            elif not good and prs >= 0:
+                if y - prs < min_h:      # thin run: pointer, not a strip
+                    dist = abs((prs + y) // 2 - h // 2)
+                    if best_run is None or dist < best_run[0]:
+                        best_run = (dist, prs, y)
+                prs = -1
+        if best_run is not None:
+            _, ry0, ry1 = best_run
+            ptr_y = 0.5 * (ry0 + ry1 - 1)
+            strip_y = 0.5 * (ys + ye - 1)
+            sector_px = (best_w / MARKER_CELLS) * SECTOR_CELLS
+            delta = (ptr_y - strip_y) / sector_px
+            if abs(delta) > 0.55:        # sanity, as in the sketch
+                delta = None
+    return gray_to_binary(gray), delta
 
 
 def write_bmp(path, pix, w, h):
@@ -326,6 +380,9 @@ def main():
                     help="CAL_CELL_PX assumed by the decoder self-check")
     ap.add_argument("--noise", type=int, default=0,
                     help="add +/-N luma noise (robustness check)")
+    ap.add_argument("--pointer-shift", type=int, default=0,
+                    help="shift the pointer line N rows off mid-height "
+                         "(fine-reading check)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default="test_band.bmp")
     args = ap.parse_args()
@@ -335,7 +392,8 @@ def main():
             ap.error("code %d out of range for axis %s" % (n, args.axis))
 
     pix, w, h, strip_rows, band_cols = render(
-        args.codes, args.cell, args.cal_cell_px, args.noise, args.seed)
+        args.codes, args.cell, args.cal_cell_px, args.noise, args.seed,
+        args.pointer_shift)
 
     # The fixed pointer sits at mid-height; the decoder reads the strip
     # nearest to it. Mirror the decoder's integer math exactly (run
@@ -346,8 +404,18 @@ def main():
                key=lambda k: (abs((strip_rows[k][0] + strip_rows[k][1]) // 2 - mid), k))
 
     # Self-check 1: full frame decodes to the strip nearest mid-height.
-    got = decode(pix, w, h, band_cols, args.cal_cell_px)
+    got, delta = decode(pix, w, h, band_cols, args.cal_cell_px)
     ok1 = got == args.codes[near]
+
+    # Self-check 3: the fine offset matches the ground-truth pointer
+    # position (drawn centre row = h//2 + shift) relative to the near
+    # strip's centre, in sectors. Pitch is measured from the marker so
+    # allow a small tolerance (measured pitch vs rendered round-off).
+    ptr_y = float(h // 2 + args.pointer_shift)
+    y0n, y1n = strip_rows[near]
+    strip_y = 0.5 * (y0n + y1n - 1)
+    exp_delta = (ptr_y - strip_y) / (args.cell * SECTOR_CELLS)
+    ok3 = delta is not None and abs(delta - exp_delta) <= 0.06
     # Self-check 2: with the nearest strip cropped away, the decoder
     # must lock onto the other one (adjacent strips in view).
     ok2 = True
@@ -363,13 +431,16 @@ def main():
             cut = strip_rows[near][1]       # nearest strip at the top
             sub = pix[cut:]
             h2 = h - cut
-        got2 = decode(sub, w, h2, band_cols, args.cal_cell_px)
+        got2, _ = decode(sub, w, h2, band_cols, args.cal_cell_px)
         ok2 = got2 == args.codes[other]
 
-    status = "ok" if (ok1 and ok2) else "FAILED"
+    status = "ok" if (ok1 and ok2 and ok3) else "FAILED"
     print("image %dx%d, self-check: %s" % (w, h, status))
     print("  full frame decode -> %s (strip %d, want %d) %s"
           % (got, near, args.codes[near], "ok" if ok1 else "FAIL"))
+    print("  fine delta        -> %s (want %.4f sectors) %s"
+          % ("none" if delta is None else "%.4f" % delta,
+             exp_delta, "ok" if ok3 else "FAIL"))
     if len(args.codes) > 1:
         print("  cropped decode    -> %s (strip %d, want %d) %s"
               % (got2, other, args.codes[other], "ok" if ok2 else "FAIL"))

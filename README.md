@@ -199,9 +199,12 @@ payload with `/jpg?q=50` while debugging.
 
 Endpoints:
 
-- `GET /pos` -> `AXIS=HA|DEC`, `CODE=<decoded index>`, `VALUE=<HA hours | DEC degrees>`
+- `GET /pos` -> `AXIS=HA|DEC`, `CODE=<decoded index>`,
+  `DELTA=<pointer offset from the strip centre, in 5-min sectors, or
+  'none'>`, `VALUE=<HA hours | DEC degrees>`, `FINE=<1|0>`
   (HTTP 503 with `ERROR=<stage-specific reason>` on failure - see
-  below).
+  below). With `FINE=1` the VALUE is pointer-refined (see "Fine
+  reading"); `DELTA=` reports the measured offset either way.
 - `GET /raw` -> just the decoded index, for calibration.
 
 The 503 `ERROR=` reason names the failed pipeline stage, with the
@@ -318,6 +321,48 @@ Calibration knobs at the top of the sketch:
 The sketch intentionally serves fresh captures on request (no streaming).
 Averaging over the strip's columns gives roughly log2(cols) bits of
 noise immunity per pixel.
+
+### Fine reading (sub-5-min resolution)
+
+The coarse code only says which 5-min (HA) / 0.5-deg (DEC) sector the
+pointer is in. The full resolution comes from measuring WHERE the
+fixed pointer line sits inside that sector: after the code decodes,
+the sketch scans the POINTER ZONE (the columns right of the rim,
+`POINTER_COL_START 532`..`POINTER_COL_END 638` at the 640-column
+reference, scaled by width/640 like the rest -- the only ink there is
+the pointer line, whose left end stops at the rim), finds the thin
+dark run (thinner than 0.7 cell, so strips never qualify) nearest
+mid-height -- the pointer is mounted there -- and converts its height
+offset from the decoded strip's centre into sectors using the MEASURED
+cell pitch (`marker/12 x 14.056` cells per 5-min step):
+
+```
+delta = (pointerY - stripCenterY) / (pitch * 14.056)   # in 5-min sectors
+VALUE = (code + delta) * 5/60 h  (HA, wrapped to 0..24) | -90 + (code + delta)*0.5 deg (DEC)
+```
+
+The offset is trusted only within +/-0.55 sectors; outside that (or if
+no thin run is found) `VALUE` stays the coarse strip value and
+`FINE=0`. One 5-min sector is 7.4 mm; if the pointer is located to
+~0.2 px at ~13 px/cell, the fine resolution is ~0.05 sector = ~15
+arcsec of HA - about 20x the coarse step.
+
+Requirements and knobs:
+
+- The pointer zone must be inside the frame: full-anatomy 4:3 framing
+  (`CAL_CELL_PX` ~13 via `/celpx?v=13`, `STRIP_COL_*` ~35..395). At
+  the close framing (CAL 19) the zone falls outside the frame and
+  reading silently degrades to coarse (`FINE=0`) - by design.
+- `CIRCLE_FINE_FLIP`: set to 1 if codes increase UPWARD in the frame
+  (default 0 = codes increase downward, as painted and as in the test
+  targets). Check the `DELTA` sign against a known slew.
+- Exposure matters more than for the coarse code: the pointer line is
+  1-2 px tall, so it needs real contrast (`/debug` band stats, dark
+  well under ~100).
+- `/debug` reports `fine=<hits>/<misses> last_delta=<last offset>` to
+  verify it engages; `/bench` prints `fine=` when it measures one.
+- Consumers only parsing `VALUE` (push_to.py, the INDI driver) get the
+  fine value with no changes; `/raw` stays code-only.
 
 ## Host console
 
@@ -506,7 +551,13 @@ target:
 python3 devtools/make_test_image.py --codes 25 150          # HA codes
 python3 devtools/make_test_image.py --codes 90 --axis dec
 python3 devtools/make_test_image.py --codes 0 287 --noise 60  # robustness
+python3 devtools/make_test_image.py --codes 25 --pointer-shift 12  # fine reading
 ```
+
+The generator's self-check also verifies the fine reading: it measures
+the pointer's offset from the strip centre in sectors and compares it
+to the ground-truth pointer position (`--pointer-shift N` moves the
+pointer N rows off mid-height to sweep the sector).
 
 Output is an 8-bit grayscale BMP (same format as `GET /bmp`). Every
 image is self-checked before it is written: a Python mirror of the
@@ -633,9 +684,9 @@ python3 devtools/make_test_target_svg.py --wrap 360         # DEC neighbour code
 
 ## Next steps
 
-- Fine reading: overlay detection of the original long/short
-  graduation marks inside the code cell currently under the crosshair,
-  weighted centroid -> sub-cell interpolation (5 min -> arcseconds-ish).
+- Fine reading: done (`DELTA=`/`FINE=` in `/pos`; see the "Fine
+  reading" section) - verify the `DELTA` sign against a known slew
+  and set `CIRCLE_FINE_FLIP` if needed.
 - Band artwork generator for the code band: done
   (`make_code_strips_svg.py`, see "Printable code strips"); the
   graduation-mark band is the existing instrument artwork.
