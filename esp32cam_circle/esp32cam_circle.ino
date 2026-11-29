@@ -105,15 +105,16 @@
   out along X ([2 lead][12 marker][1 gap][9 Gray, MSB at the strip's
   left/inner end][3 tail]) = 14.2 mm, 2.0 mm tall tangentially
   (~3.9 cells), centered on its 5-min mark (one strip per 7.4 mm).
-  The strips live in a radial band on the LEFT of the FOV; the
-  graduated marks (1-min = 2.84 mm long, 5-min = 4.85 mm, anchored at
-  the rim) sit in a separate band to their RIGHT (4.93 mm deep). The
-  fixed pointer line runs parallel to the marks (horizontal) at a
-  fixed height near mid-FOV; it ends on its left where the graduation
-  tics start (at the rim, the marks' anchored right ends) and extends
-  4.56 mm to the right across the pointer zone -- it never crosses the
-  tic band or the code band; the decoder reads the strip closest to
-  that height.
+  The strips live in a radial band on the LEFT of the FOV; a drawn
+  VERTICAL SEPARATOR LINE (VSEP, ~0.3 mm) separates the mobile part
+  (codes + graduations) from the fixed part. The graduation ticks
+  extend LEFTWARD from VSEP: long = 5-min ticks at each strip's
+  height (~0.66 of the 5-min spacing D -- always more than D/2),
+  short = 1-min ticks at the fifths (~D/3). The fixed pointer line
+  runs parallel to the marks (horizontal) at a fixed height near
+  mid-FOV, from the RIGHT FRAME BORDER all the way LEFT to VSEP -- it
+  never crosses the tic band or the code band; the decoder reads the
+  strip closest to that height.
 
   CAL_CELL_PX     radial cell pitch in px at 640 columns (VGA-
                   calibrated; scaled by width/640). Default 19 = the
@@ -146,11 +147,16 @@
   full-anatomy framing (CAL_CELL_PX ~13); at the close framing the
   zone falls outside the frame and VALUE silently degrades to the
   coarse value (FINE=0 in /pos).
-  POINTER_COL_*   columns covered by the pointer zone, at the
-                  640-column reference, scaled like the rest.
-                  Defaults 532..638 match the full-anatomy framing
-                  (rim at 529, anatomy end 640 at CAL ~13); the
-                  pointer line is the only ink in that band.
+  POINTER_COL_START  first column of the pointer-zone scan, at the
+                  640-column reference, scaled like the rest; the
+                  scan runs from there to the RIGHT FRAME BORDER (the
+                  pointer extends from VSEP to the border, so it is
+                  the only ink in that band). Default 545 sits just
+                  right of the VSEP line (rim/VSEP at 529 in the
+                  full-anatomy framing at CAL ~13; VSEP ~0.3 mm =
+                  ~8 px there). At the close framing the column falls
+                  outside the frame and fine reading automatically
+                  falls back to coarse (FINE=0 in /pos).
   SECTOR_CELLS    5-min spacing in cells (7.4 / 0.5265 mm): converts
                   the measured pointer-to-strip-centre offset in px
                   to sectors.
@@ -164,10 +170,7 @@
 #define STRIP_COL_END 580
 #define SECTOR_CELLS 14.056f
 #ifndef POINTER_COL_START
-#define POINTER_COL_START 532
-#endif
-#ifndef POINTER_COL_END
-#define POINTER_COL_END 638
+#define POINTER_COL_START 545
 #endif
 #ifndef CIRCLE_STRIP_FLIP
 #define CIRCLE_STRIP_FLIP 0
@@ -575,12 +578,17 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
   */
   float delta = NAN;
   fineErr[0] = 0;
+  /*
+    The pointer runs from VSEP (just left of POINTER_COL_START) to the
+    right frame border, so the scan goes from POINTER_COL_START to
+    the frame edge -- no end constant to keep in sync with framing.
+  */
   int pStart = (int)(POINTER_COL_START * w / 640.0f + 0.5f);
-  int pEnd = (int)(POINTER_COL_END * w / 640.0f + 0.5f);
+  int pEnd = w;
   int pcols = pEnd - pStart;
-  if (pStart < 0 || pcols <= 0 || pEnd > w) {
+  if (pStart < 0 || pcols < 8) {
     snprintf(fineErr, sizeof(fineErr),
-             "pointer zone %d..%d out of frame %dx%d - full-anatomy "
+             "pointer zone col %d..%d out of frame %dx%d - full-anatomy "
              "framing (CAL~13) needed for fine",
              pStart, pEnd, w, h);
   } else {

@@ -47,8 +47,9 @@ side by side, plus the fixed pointer (all from geometry.svg):
 | code strip (27 cells) | 14.215 mm | 0.5265 mm/cell, centered on its 5-min mark |
 | code zone | 16.13 mm | strip inset 1.43 mm from its inner edge |
 | gap | 0.60 mm | pattern end to graduation zone |
-| graduation zone | 4.93 mm | 5-min marks span it (4.85 mm), 1-min marks 58% (2.84 mm) |
-| pointer zone (static) | 4.56 mm | pointer starts at the rim |
+| graduation zone | 4.93 mm | long 5-min ticks ~0.66 x D (D = 7.4 mm), short 1-min ticks ~D/3 |
+| VSEP (vertical separator) | ~0.3 mm line | separates the mobile part from the fixed part |
+| pointer zone (fixed) | 4.56 mm | pointer runs from VSEP to the right frame border |
 | **FOV radial total** | **25.7 mm** | mobile 21.2 + pointer 4.6 |
 
 Tangentially the FOV covers ~2.4 sectors (18 mm at the sketch scale).
@@ -58,16 +59,17 @@ The 1-min marks sit at the fifths between consecutive 5-min marks
 - LEFT radial band: the code strips. They stack vertically, one per
   5-min graduation, each ALIGNED with its long (5-min) mark: same
   height -- the codes only put a number on that mark.
-- RIGHT radial band: the graduated marks, anchored at the rim: long
-  (5-min, at each strip's height) and short (1-min, at the fifths
-  between).
+- RIGHT radial band: the graduated marks, anchored at VSEP and
+  extending toward the codes: long (5-min, at each strip's height,
+  ~0.66 x D -- always more than half the code pitch) and short
+  (1-min, at the fifths between, ~D/3).
+- VSEP: a drawn vertical separator line between the mobile part (codes
+  + graduations) and the fixed part.
 - Fixed part: a single thin pointer line, HORIZONTAL (parallel to the
   marks), at a fixed height near mid-FOV. It does NOT extend throughout
-  the FOV: it ends on its left-hand side where the graduation tics
-  start (on their right-hand side, at the rim -- the marks' anchored
-  right ends) and extends rightward across the 4.56 mm pointer zone
-  only; it never crosses the tic band or the code band. The full
-  accuracy comes from
+  the FOV: it runs from the right frame border all the way LEFT to
+  VSEP and stops there; it never crosses the tic band or the code
+  band. The full accuracy comes from
   interpolating the pointer height between the graduated lines; the
   code just identifies the 5-min line it crosses.
 
@@ -332,10 +334,10 @@ noise immunity per pixel.
 The coarse code only says which 5-min (HA) / 0.5-deg (DEC) sector the
 pointer is in. The full resolution comes from measuring WHERE the
 fixed pointer line sits inside that sector: after the code decodes,
-the sketch scans the POINTER ZONE (the columns right of the rim,
-`POINTER_COL_START 532`..`POINTER_COL_END 638` at the 640-column
-reference, scaled by width/640 like the rest -- the only ink there is
-the pointer line, whose left end stops at the rim), finds the thin
+the sketch scans the POINTER ZONE (the columns from just right of the
+VSEP line to the RIGHT FRAME BORDER -- `POINTER_COL_START 545` at the
+640-column reference, scaled by width/640 like the rest; the pointer
+runs from VSEP to the border, so it is the only ink there), finds the thin
 dark run (thinner than 0.7 cell, so strips never qualify) nearest
 mid-height -- the pointer is mounted there -- and converts its height
 offset from the decoded strip's centre into sectors using the MEASURED
@@ -351,7 +353,7 @@ no thin run is found) `VALUE` stays the coarse strip value and
 `FINE=0`. When `FINE=0`, `/pos` also answers with a `FINE_ERR=` line
 naming the exact fine stage that failed, with the numbers to fix it:
 
-- `pointer zone X..Y out of frame WxH - full-anatomy framing
+- `pointer zone col X..Y out of frame WxH - full-anatomy framing
   (CAL~13) needed for fine` - the pointer zone lies outside the
   frame (close framing): coarse by design until you reframe/`/celpx`.
 - `pointer zone cols X..Y: max_cov=a/b need=c thr=d - pointer too

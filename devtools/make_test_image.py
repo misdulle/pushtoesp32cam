@@ -16,10 +16,11 @@ camera's Y axis, the radial direction is X. The FOV has two parts:
     70% of the band, at each strip's height) and short (1-min, 40%,
     at the fifths between).
 - Fixed part: a single thin pointer line, HORIZONTAL (parallel to the
-  marks), at a fixed height (mid-FOV here). It starts at the rim --
-  the marks' anchored right ends -- and extends rightward to the FOV
-  edge; it never crosses the code band. The fine reading is the
-  pointer height interpolated between graduated lines.
+  marks), at a fixed height (mid-FOV here). A vertical separator line
+  (VSEP) separates the mobile part from the fixed part; the pointer
+  runs from VSEP to the right FOV border; it never crosses the code
+  band. The fine reading is the pointer height interpolated between
+  graduated lines.
 
 The image is written as an 8-bit grayscale BMP (same format as the
 camera's GET /bmp), and every generated image is self-checked by a
@@ -89,8 +90,12 @@ TOP_MARGIN = 40
 BOTTOM_MARGIN = 40
 MARK_WIDTH = 3
 POINTER_WIDTH = 3
-MARK_FRAC_SHORT = 2.844 / 4.929   # 1-min marks: 58% of the tic zone
-MARK_FRAC_LONG = 4.848 / 4.929    # 5-min marks: span the tic zone
+VSEP_WIDTH = 3                    # vertical separator line width (px)
+# Graduation tick lengths, calibrated against D (the 5-min spacing /
+# code pitch): long (5-min) ticks > D/2, short (1-min) ticks ~D/3.
+# All anchored at the VSEP line, extending toward the codes.
+MARK_FRAC_LONG = 0.66             # 5-min ticks: 0.66 x D (measured 4.848/7.4)
+MARK_FRAC_SHORT = 1.0 / 3.0       # 1-min ticks: ~D/3 (measured 2.844/7.4)
 
 # Fine reading (mirrors esp32cam_circle.ino): the pointer line's height
 # inside the pointer zone, relative to the decoded strip's centre, in
@@ -98,8 +103,7 @@ MARK_FRAC_LONG = 4.848 / 4.929    # 5-min marks: span the tic zone
 # columns are 640-reference constants, scaled by width/640 exactly like
 # the sketch; if they fall outside the frame (close framing) the
 # decoder returns no delta and the value stays coarse.
-POINTER_COL_START = 532
-POINTER_COL_END = 638
+POINTER_COL_START = 545           # scan start (just right of VSEP at rim 529)
 SECTOR_CELLS = 14.056             # 5-min spacing / cell = 7.4 / 0.5265
 
 
@@ -142,7 +146,6 @@ def render(codes, cell, cal_cell_px, noise=0, seed=1, pointer_shift=0):
                 row[xx] = 0
 
     strip_rows = []
-    band_w = tics_x1 - (band_x1 + round(GAP_TO_TICS_MM / CELL_MM * cell))
     for k, n in enumerate(codes):
         yc = TOP_MARGIN + k * sector + sector // 2   # strip center = long mark
         y0 = yc - strip_h // 2
@@ -160,19 +163,25 @@ def render(codes, cell, cal_cell_px, noise=0, seed=1, pointer_shift=0):
                       strip_h)
 
         # Long (5-min) mark at the strip's height, short (1-min) marks
-        # at the fifths below it (until the next strip's mark).
-        hline(yc - MARK_WIDTH // 2, tics_x1 - int(MARK_FRAC_LONG * band_w),
+        # at the fifths below it (until the next strip's mark); lengths
+        # calibrated against D (the sector), anchored at VSEP.
+        hline(yc - MARK_WIDTH // 2, tics_x1 - int(MARK_FRAC_LONG * sector),
               tics_x1)
         for j in range(1, 5):
             ys = yc + j * sector // 5
             hline(ys - MARK_WIDTH // 2,
-                  tics_x1 - int(MARK_FRAC_SHORT * band_w), tics_x1)
+                  tics_x1 - int(MARK_FRAC_SHORT * sector), tics_x1)
 
-    # Fixed part: one thin pointer line at mid-height; it ends on its
-    # left where the graduation tics start (at the rim, the marks'
-    # anchored right ends) and extends rightward across the pointer
-    # zone -- parallel to the marks, never crossing the tic band or
-    # the code band.
+    # VSEP: vertical separator line between the mobile part (codes +
+    # graduations, left of it) and the fixed part (pointer only, right
+    # of it, extending to the frame border).
+    for xx in range(tics_x1, min(w, tics_x1 + VSEP_WIDTH)):
+        for yy in range(h):
+            pix[yy][xx] = 0
+
+    # Fixed part: one thin pointer line at mid-height, from VSEP all
+    # the way to the right frame border -- parallel to the marks, never
+    # crossing the tic band or the code band.
     yp = h // 2 + pointer_shift
     hline(yp - POINTER_WIDTH // 2, tics_x1, w, POINTER_WIDTH)
 
@@ -312,11 +321,12 @@ def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None):
             gray |= 1 << (N_BITS - 1 - i)
 
     # Fine reading: thin dark runs (height < min_h, i.e. the pointer,
-    # not a strip) in the pointer-zone columns, nearest mid-height.
+    # not a strip) in the pointer-zone columns (from just right of
+    # VSEP to the right frame border), nearest mid-height.
     delta = None
     if pointer_cols is None:
         p0 = int(POINTER_COL_START * w / 640.0 + 0.5)
-        p1 = int(POINTER_COL_END * w / 640.0 + 0.5)
+        p1 = w                    # pointer runs to the frame border
     else:
         p0, p1 = pointer_cols
     if 0 <= p0 and 0 < p1 - p0 and p1 <= w:

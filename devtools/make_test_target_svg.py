@@ -11,15 +11,18 @@ camera so the printed frame coincides with the camera view.
 Inside each field the scene is simulated exactly as the camera sees
 it:
 
+- a drawn VERTICAL SEPARATOR (VSEP) between the mobile part (codes +
+  graduations) and the fixed part (pointer only);
 - the fixed pointer line at the frame's MID-HEIGHT (the pointer is
-  fixed, roughly at half FOV height - a given), running from the rim
-  (where the graduation tics' anchored right-hand ends are) across the
-  pointer zone only;
+  fixed, roughly at half FOV height - a given), running from the right
+  frame border all the way LEFT to VSEP;
 - code strips as horizontal bands at the exact 7.4 mm pitch, cells
   along X, the code zone starting at the frame's left edge (the aim
   position: strip left edge at/near the FOV left edge);
-- the 1-min/5-min graduation marks in their band to the right of the
-  codes, anchored at the rim;
+- the 1-min/5-min graduation marks in their band left of VSEP,
+  anchored at VSEP and extending toward the codes: long (5-min)
+  ticks ~0.66 x D (always > D/2) at each strip's height, short
+  (1-min) ticks ~D/3 at the fifths between;
 - the 4:3 frame spans ~2.7 pitches, so POTENTIALLY 2-3 CODES ARE
   VISIBLE: each field places the nearest strip at a different sweep
   phase (odd multiples of a quarter 1-min step, 0.37 mm, off the mark
@@ -53,8 +56,12 @@ INNER_MARGIN_MM = 1.429
 GAP_TO_TICS_MM = 0.601
 TIC_ZONE_MM = 4.929
 POINTER_ZONE_MM = 4.555
-MARK_FRAC_SHORT = 2.844 / 4.929
-MARK_FRAC_LONG = 4.848 / 4.929
+# Graduation tick lengths as fractions of D (the 5-min spacing /
+# code pitch): long (5-min) ticks > D/2, short (1-min) ticks ~D/3,
+# all anchored at the VSEP line, extending toward the codes.
+MARK_FRAC_LONG_D = 0.66
+MARK_FRAC_SHORT_D = 1.0 / 3.0
+VSEP_W_MM = 0.3           # VSEP: vertical separator line thickness
 MARK_W_MM = 0.3           # graduation mark thickness
 POINTER_W_MM = 0.2        # pointer line thickness (decoder must reject it)
 
@@ -149,24 +156,28 @@ def build(args):
                      cn * CELL_MM, STRIP_HEIGHT_MM, fx0, fy0, fx1, fy1)
 
             # graduation marks: long (5-min) at the strip centre, short
-            # (1-min) at the fifths; anchored at the rim, extending
-            # toward the codes
+            # (1-min) at the fifths; anchored at VSEP, extending toward
+            # the codes; lengths calibrated against D (the sector)
             rim_x = fx0 + RIM_MM
-            rect(b, rim_x - MARK_FRAC_LONG * TIC_ZONE_MM,
+            rect(b, rim_x - MARK_FRAC_LONG_D * SECTOR_MM,
                  yc - MARK_W_MM / 2.0,
-                 MARK_FRAC_LONG * TIC_ZONE_MM, MARK_W_MM,
+                 MARK_FRAC_LONG_D * SECTOR_MM, MARK_W_MM,
                  fx0, fy0, fx1, fy1)
             for s in (-2, -1, 1, 2):
                 ys = yc + s * SECTOR_MM / 5.0
-                rect(b, rim_x - MARK_FRAC_SHORT * TIC_ZONE_MM,
+                rect(b, rim_x - MARK_FRAC_SHORT_D * SECTOR_MM,
                      ys - MARK_W_MM / 2.0,
-                     MARK_FRAC_SHORT * TIC_ZONE_MM, MARK_W_MM,
+                     MARK_FRAC_SHORT_D * SECTOR_MM, MARK_W_MM,
                      fx0, fy0, fx1, fy1)
 
-        # fixed pointer line at the frame's mid-height: from the rim
-        # (the tics' anchored right ends) across the pointer zone only
+        # VSEP: vertical separator between the mobile part (codes +
+        # graduations) and the fixed part (pointer only, to the right)
         rim_x = fx0 + RIM_MM
-        rect(b, rim_x, cy - POINTER_W_MM / 2.0, POINTER_ZONE_MM,
+        rect(b, rim_x, fy0, VSEP_W_MM, fh, fx0, fy0, fx1, fy1)
+
+        # fixed pointer line at the frame's mid-height: from VSEP all
+        # the way to the right frame border
+        rect(b, rim_x, cy - POINTER_W_MM / 2.0, fx1 - rim_x,
              POINTER_W_MM, fx0, fy0, fx1, fy1)
 
         # expected reading = the strip nearest the pointer (the k=0
