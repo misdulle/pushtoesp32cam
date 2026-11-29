@@ -88,8 +88,10 @@ POINTER_OFFSETS = [-3.33, -2.59, -1.85, -1.11, -0.37,
                    0.37, 1.11, 1.85, 2.59, 3.33]
 
 # Field grid: 2 columns x 5 rows; frames and captions well separated.
-# Row pitch 31 mm leaves room for the 2-line captions between rows.
-COL_X0 = [45.0, 110.0]    # FOV frame left edge per column
+# Row pitch 31 mm leaves room for the 2-line captions between rows;
+# wide column spacing (page is 210 mm, frames 26.2 mm) leaves room for
+# the 2-line captions to hold coarse VALUE + fine FINE values.
+COL_X0 = [40.0, 135.0]    # FOV frame left edge per column
 ROW_TY = [40.0, 71.0, 102.0, 133.0, 164.0]   # FOV frame top edge per row
 
 
@@ -100,6 +102,18 @@ def clip(x, y, w, h, fx0, fy0, fx1, fy1):
     if x1 <= x0 or y1 <= y0:
         return None
     return (x0, y0, x1 - x0, y1 - y0)
+
+
+def expected_value(code, wrap, delta_sectors=0.0):
+    """Expected /pos VALUE: coarse (delta 0 = whole strips) or fine
+    (delta = pointer offset from the strip centre, in sectors).
+    HA (wrap 288): hours, wrapped to 0..24; DEC (wrap 360): degrees."""
+    if wrap == 360:
+        return -90.0 + (code + delta_sectors) * 0.5
+    v = (code + delta_sectors) * 5.0 / 60.0
+    if v < 0:
+        v += 24.0
+    return v
 
 
 def rect(b, x, y, w, h, fx0, fy0, fx1, fy1, fill='black'):
@@ -190,12 +204,16 @@ def build(args):
                           if yc - STRIP_HEIGHT_MM / 2.0 < fy1
                           and yc + STRIP_HEIGHT_MM / 2.0 > fy0))
         nbr_txt = ('; codes %s in view' % '/'.join(nbrs)) if nbrs else ''
-        # caption: 2 lines so adjacent-column captions never overlap
+        # caption: 2 lines so adjacent-column captions never overlap;
+        # line 1 = coarse VALUE (whole strip) + FINE (code + pointer,
+        # what /pos should return with FINE=1), line 2 = the details
         cap_y = fy1 + 5.0
+        fine = expected_value(code, args.wrap, d / SECTOR_MM)
         b.append('<text x="%g" y="%g" font-size="2.5" font-family="Helvetica,'
                  ' Arial, sans-serif" fill="black">'
-                 'F%d: expect CODE=%d  VALUE=%.5f'
-                 '</text>' % (fx0, cap_y, i + 1, code, code * 5.0 / 60.0))
+                 'F%d: expect CODE=%d  VALUE=%.5f  FINE=%.5f'
+                 '</text>' % (fx0, cap_y, i + 1, code,
+                              expected_value(code, args.wrap), fine))
         b.append('<text x="%g" y="%g" font-size="2.5" font-family="Helvetica,'
                  ' Arial, sans-serif" fill="#555555">'
                  '(pointer %+.2f mm%s)'
@@ -265,8 +283,9 @@ def main():
           % (args.fov_w, args.fov_h))
     for (fi, d, code, nbrs) in expected:
         print('  F%-2d pointer %+.2f mm from nearest strip centre -> '
-              'CODE=%3d  VALUE=%.5f%s'
-              % (fi, d, code, code * 5.0 / 60.0,
+              'CODE=%3d  VALUE=%.5f  FINE=%.5f%s'
+              % (fi, d, code, expected_value(code, args.wrap),
+                 expected_value(code, args.wrap, d / SECTOR_MM),
                  ('  (also in view: %s)' % '/'.join(nbrs)) if nbrs else ''))
 
 

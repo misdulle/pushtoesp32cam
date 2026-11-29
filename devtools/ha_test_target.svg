@@ -3,286 +3,286 @@
 <rect x="0" y="0" width="210" height="297" fill="white"/>
 <text x="105" y="22" font-size="3.5" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="black">ESP32-CAM calibration target: 10 fields, cell 0.5265 mm, pitch 7.4 mm, FOV 26.2 x 19.7 mm</text>
 <text x="105" y="26.5" font-size="3.0" font-family="Helvetica, Arial, sans-serif" text-anchor="middle" fill="#555555">print at 100 %, align each frame with the camera view, shoot one field at a time</text>
-<rect x="45" y="40" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
-<text x="45" y="38.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F1</text>
-<rect x="47.4819" y="40" width="6.3176" height="0.123478" fill="black"/>
-<rect x="54.326" y="40" width="1.05293" height="0.123478" fill="black"/>
-<rect x="56.4319" y="40" width="0.526467" height="0.123478" fill="black"/>
-<rect x="64.1929" y="40.4305" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="41.9105" width="2.46667" height="0.3" fill="black"/>
-<rect x="47.4819" y="45.4775" width="6.3176" height="2.046" fill="black"/>
-<rect x="61.7756" y="46.3505" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="43.3905" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="44.8705" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="47.8305" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="49.3105" width="2.46667" height="0.3" fill="black"/>
-<rect x="47.4819" y="52.8775" width="6.3176" height="2.046" fill="black"/>
-<rect x="58.5377" y="52.8775" width="0.526467" height="2.046" fill="black"/>
-<rect x="61.7756" y="53.7505" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="50.7905" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="52.2705" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="55.2305" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="56.7105" width="2.46667" height="0.3" fill="black"/>
-<rect x="66.6596" y="40" width="0.3" height="19.661" fill="black"/>
-<rect x="66.6596" y="49.7305" width="4.555" height="0.2" fill="black"/>
-<text x="45" y="64.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F1: expect CODE=0  VALUE=0.00000</text>
-<text x="45" y="68.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer -3.33 mm; codes 1/287 in view)</text>
-<rect x="110" y="40" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
-<text x="110" y="38.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F2</text>
-<rect x="112.482" y="40" width="6.3176" height="0.863478" fill="black"/>
-<rect x="120.905" y="40" width="3.1588" height="0.863478" fill="black"/>
-<rect x="129.193" y="41.1705" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="42.6505" width="2.46667" height="0.3" fill="black"/>
-<rect x="112.482" y="46.2175" width="6.3176" height="2.046" fill="black"/>
-<rect x="120.905" y="46.2175" width="2.63233" height="2.046" fill="black"/>
-<rect x="126.776" y="47.0905" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="44.1305" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="45.6105" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="48.5705" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="50.0505" width="2.46667" height="0.3" fill="black"/>
-<rect x="112.482" y="53.6175" width="6.3176" height="2.046" fill="black"/>
-<rect x="120.905" y="53.6175" width="1.5794" height="2.046" fill="black"/>
-<rect x="123.011" y="53.6175" width="0.526467" height="2.046" fill="black"/>
-<rect x="126.776" y="54.4905" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="51.5305" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="53.0105" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="55.9705" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="57.4505" width="2.46667" height="0.3" fill="black"/>
-<rect x="131.66" y="40" width="0.3" height="19.661" fill="black"/>
-<rect x="131.66" y="49.7305" width="4.555" height="0.2" fill="black"/>
-<text x="110" y="64.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F2: expect CODE=43  VALUE=3.58333</text>
-<text x="110" y="68.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer -2.59 mm; codes 42/44 in view)</text>
-<rect x="45" y="71" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
-<text x="45" y="69.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F3</text>
-<rect x="47.4819" y="71" width="6.3176" height="1.60348" fill="black"/>
-<rect x="55.3789" y="71" width="3.1588" height="1.60348" fill="black"/>
-<rect x="61.7756" y="71.4305" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="72.9105" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="74.3905" width="2.46667" height="0.3" fill="black"/>
-<rect x="47.4819" y="77.9575" width="6.3176" height="2.046" fill="black"/>
-<rect x="55.3789" y="77.9575" width="3.68527" height="2.046" fill="black"/>
-<rect x="61.7756" y="78.8305" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="75.8705" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="77.3505" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="80.3105" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="81.7905" width="2.46667" height="0.3" fill="black"/>
-<rect x="47.4819" y="85.3575" width="6.3176" height="2.046" fill="black"/>
-<rect x="55.3789" y="85.3575" width="2.63233" height="2.046" fill="black"/>
-<rect x="58.5377" y="85.3575" width="0.526467" height="2.046" fill="black"/>
-<rect x="61.7756" y="86.2305" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="83.2705" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="84.7505" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="87.7105" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="89.1905" width="2.46667" height="0.3" fill="black"/>
-<rect x="66.6596" y="71" width="0.3" height="19.661" fill="black"/>
-<rect x="66.6596" y="80.7305" width="4.555" height="0.2" fill="black"/>
-<text x="45" y="95.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F3: expect CODE=85  VALUE=7.08333</text>
-<text x="45" y="99.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer -1.85 mm; codes 84/86 in view)</text>
-<rect x="110" y="71" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
-<text x="110" y="69.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F4</text>
-<rect x="112.482" y="71.2975" width="6.3176" height="2.046" fill="black"/>
-<rect x="120.379" y="71.2975" width="0.526467" height="2.046" fill="black"/>
-<rect x="123.538" y="71.2975" width="0.526467" height="2.046" fill="black"/>
-<rect x="126.776" y="72.1705" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="73.6505" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="75.1305" width="2.46667" height="0.3" fill="black"/>
-<rect x="112.482" y="78.6975" width="6.3176" height="2.046" fill="black"/>
-<rect x="120.379" y="78.6975" width="0.526467" height="2.046" fill="black"/>
-<rect x="126.776" y="79.5705" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="76.6105" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="78.0905" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="81.0505" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="82.5305" width="2.46667" height="0.3" fill="black"/>
-<rect x="112.482" y="86.0975" width="6.3176" height="2.046" fill="black"/>
-<rect x="119.852" y="86.0975" width="1.05293" height="2.046" fill="black"/>
-<rect x="126.776" y="86.9705" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="84.0105" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="85.4905" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="88.4505" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="89.9305" width="2.46667" height="0.3" fill="black"/>
-<rect x="131.66" y="71" width="0.3" height="19.661" fill="black"/>
-<rect x="131.66" y="80.7305" width="4.555" height="0.2" fill="black"/>
-<text x="110" y="95.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F4: expect CODE=127  VALUE=10.58333</text>
-<text x="110" y="99.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer -1.11 mm; codes 126/128 in view)</text>
-<rect x="45" y="102" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
-<text x="45" y="100.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F5</text>
-<rect x="47.4819" y="103.037" width="6.3176" height="2.046" fill="black"/>
-<rect x="54.8525" y="103.037" width="1.05293" height="2.046" fill="black"/>
-<rect x="56.4319" y="103.037" width="2.63233" height="2.046" fill="black"/>
-<rect x="61.7756" y="103.91" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="102.43" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="105.39" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="106.87" width="2.46667" height="0.3" fill="black"/>
-<rect x="47.4819" y="110.437" width="6.3176" height="2.046" fill="black"/>
-<rect x="54.8525" y="110.437" width="1.05293" height="2.046" fill="black"/>
-<rect x="56.4319" y="110.437" width="1.5794" height="2.046" fill="black"/>
-<rect x="58.5377" y="110.437" width="0.526467" height="2.046" fill="black"/>
-<rect x="61.7756" y="111.31" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="108.35" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="109.83" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="112.79" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="114.27" width="2.46667" height="0.3" fill="black"/>
-<rect x="47.4819" y="117.837" width="6.3176" height="2.046" fill="black"/>
-<rect x="54.8525" y="117.837" width="1.05293" height="2.046" fill="black"/>
-<rect x="56.4319" y="117.837" width="1.5794" height="2.046" fill="black"/>
-<rect x="61.7756" y="118.71" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="115.75" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="117.23" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="120.19" width="2.46667" height="0.3" fill="black"/>
-<rect x="66.6596" y="102" width="0.3" height="19.661" fill="black"/>
-<rect x="66.6596" y="111.73" width="4.555" height="0.2" fill="black"/>
-<text x="45" y="126.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F5: expect CODE=150  VALUE=12.50000</text>
-<text x="45" y="130.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer -0.37 mm; codes 149/151 in view)</text>
-<rect x="110" y="102" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
-<text x="110" y="100.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F6</text>
-<rect x="112.482" y="103.777" width="6.3176" height="2.046" fill="black"/>
-<rect x="119.852" y="103.777" width="3.1588" height="2.046" fill="black"/>
-<rect x="123.538" y="103.777" width="0.526467" height="2.046" fill="black"/>
-<rect x="126.776" y="104.65" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="103.17" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="106.13" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="107.61" width="2.46667" height="0.3" fill="black"/>
-<rect x="112.482" y="111.177" width="6.3176" height="2.046" fill="black"/>
-<rect x="119.852" y="111.177" width="4.21174" height="2.046" fill="black"/>
-<rect x="126.776" y="112.05" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="109.09" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="110.57" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="113.53" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="115.01" width="2.46667" height="0.3" fill="black"/>
-<rect x="112.482" y="118.577" width="6.3176" height="2.046" fill="black"/>
-<rect x="119.852" y="118.577" width="3.68527" height="2.046" fill="black"/>
-<rect x="126.776" y="119.45" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="116.49" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="117.97" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="120.93" width="2.46667" height="0.3" fill="black"/>
-<rect x="131.66" y="102" width="0.3" height="19.661" fill="black"/>
-<rect x="131.66" y="111.73" width="4.555" height="0.2" fill="black"/>
-<text x="110" y="126.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F6: expect CODE=170  VALUE=14.16667</text>
-<text x="110" y="130.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer +0.37 mm; codes 169/171 in view)</text>
-<rect x="45" y="133" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
-<text x="45" y="131.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F7</text>
-<rect x="47.4819" y="135.517" width="6.3176" height="2.046" fill="black"/>
-<rect x="54.8525" y="135.517" width="0.526467" height="2.046" fill="black"/>
-<rect x="55.9054" y="135.517" width="0.526467" height="2.046" fill="black"/>
-<rect x="57.4848" y="135.517" width="0.526467" height="2.046" fill="black"/>
-<rect x="61.7756" y="136.39" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="133.43" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="134.91" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="137.87" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="139.35" width="2.46667" height="0.3" fill="black"/>
-<rect x="47.4819" y="142.917" width="6.3176" height="2.046" fill="black"/>
-<rect x="54.8525" y="142.917" width="0.526467" height="2.046" fill="black"/>
-<rect x="55.9054" y="142.917" width="0.526467" height="2.046" fill="black"/>
-<rect x="56.9583" y="142.917" width="1.05293" height="2.046" fill="black"/>
-<rect x="61.7756" y="143.79" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="140.83" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="142.31" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="145.27" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="146.75" width="2.46667" height="0.3" fill="black"/>
-<rect x="47.4819" y="150.317" width="6.3176" height="2.046" fill="black"/>
-<rect x="54.8525" y="150.317" width="0.526467" height="2.046" fill="black"/>
-<rect x="55.9054" y="150.317" width="0.526467" height="2.046" fill="black"/>
-<rect x="56.9583" y="150.317" width="1.05293" height="2.046" fill="black"/>
-<rect x="58.5377" y="150.317" width="0.526467" height="2.046" fill="black"/>
-<rect x="61.7756" y="151.19" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="148.23" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="149.71" width="2.46667" height="0.3" fill="black"/>
-<rect x="66.6596" y="133" width="0.3" height="19.661" fill="black"/>
-<rect x="66.6596" y="142.73" width="4.555" height="0.2" fill="black"/>
-<text x="45" y="157.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F7: expect CODE=200  VALUE=16.66667</text>
-<text x="45" y="161.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer +1.11 mm; codes 199/201 in view)</text>
-<rect x="110" y="133" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
-<text x="110" y="131.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F8</text>
-<rect x="112.482" y="136.257" width="6.3176" height="2.046" fill="black"/>
-<rect x="119.852" y="136.257" width="0.526467" height="2.046" fill="black"/>
-<rect x="120.905" y="136.257" width="2.63233" height="2.046" fill="black"/>
-<rect x="126.776" y="137.13" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="134.17" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="135.65" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="138.61" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="140.09" width="2.46667" height="0.3" fill="black"/>
-<rect x="112.482" y="143.657" width="6.3176" height="2.046" fill="black"/>
-<rect x="119.852" y="143.657" width="0.526467" height="2.046" fill="black"/>
-<rect x="120.905" y="143.657" width="3.1588" height="2.046" fill="black"/>
-<rect x="126.776" y="144.53" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="141.57" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="143.05" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="146.01" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="147.49" width="2.46667" height="0.3" fill="black"/>
-<rect x="112.482" y="151.057" width="6.3176" height="1.60348" fill="black"/>
-<rect x="119.852" y="151.057" width="0.526467" height="1.60348" fill="black"/>
-<rect x="120.905" y="151.057" width="2.10587" height="1.60348" fill="black"/>
-<rect x="123.538" y="151.057" width="0.526467" height="1.60348" fill="black"/>
-<rect x="126.776" y="151.93" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="148.97" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="150.45" width="2.46667" height="0.3" fill="black"/>
-<rect x="131.66" y="133" width="0.3" height="19.661" fill="black"/>
-<rect x="131.66" y="142.73" width="4.555" height="0.2" fill="black"/>
-<text x="110" y="157.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F8: expect CODE=213  VALUE=17.75000</text>
-<text x="110" y="161.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer +1.85 mm; codes 212/214 in view)</text>
-<rect x="45" y="164" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
-<text x="45" y="162.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F9</text>
-<rect x="47.4819" y="167.997" width="6.3176" height="2.046" fill="black"/>
-<rect x="54.8525" y="167.997" width="0.526467" height="2.046" fill="black"/>
-<rect x="58.5377" y="167.997" width="0.526467" height="2.046" fill="black"/>
-<rect x="61.7756" y="168.87" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="165.91" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="167.39" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="170.35" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="171.83" width="2.46667" height="0.3" fill="black"/>
-<rect x="47.4819" y="175.397" width="6.3176" height="2.046" fill="black"/>
-<rect x="54.8525" y="175.397" width="0.526467" height="2.046" fill="black"/>
-<rect x="61.7756" y="176.27" width="4.884" height="0.3" fill="black"/>
-<rect x="64.1929" y="173.31" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="174.79" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="177.75" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="179.23" width="2.46667" height="0.3" fill="black"/>
-<rect x="47.4819" y="182.797" width="6.3176" height="0.863478" fill="black"/>
-<rect x="54.326" y="182.797" width="1.05293" height="0.863478" fill="black"/>
-<rect x="64.1929" y="180.71" width="2.46667" height="0.3" fill="black"/>
-<rect x="64.1929" y="182.19" width="2.46667" height="0.3" fill="black"/>
-<rect x="66.6596" y="164" width="0.3" height="19.661" fill="black"/>
-<rect x="66.6596" y="173.73" width="4.555" height="0.2" fill="black"/>
-<text x="45" y="188.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F9: expect CODE=255  VALUE=21.25000</text>
-<text x="45" y="192.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer +2.59 mm; codes 254/256 in view)</text>
-<rect x="110" y="164" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
-<text x="110" y="162.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F10</text>
-<rect x="112.482" y="168.737" width="6.3176" height="2.046" fill="black"/>
-<rect x="119.326" y="168.737" width="1.05293" height="2.046" fill="black"/>
-<rect x="121.432" y="168.737" width="0.526467" height="2.046" fill="black"/>
-<rect x="123.538" y="168.737" width="0.526467" height="2.046" fill="black"/>
-<rect x="126.776" y="169.61" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="166.65" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="168.13" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="171.09" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="172.57" width="2.46667" height="0.3" fill="black"/>
-<rect x="112.482" y="176.137" width="6.3176" height="2.046" fill="black"/>
-<rect x="119.326" y="176.137" width="1.05293" height="2.046" fill="black"/>
-<rect x="121.432" y="176.137" width="0.526467" height="2.046" fill="black"/>
-<rect x="126.776" y="177.01" width="4.884" height="0.3" fill="black"/>
-<rect x="129.193" y="174.05" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="175.53" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="178.49" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="179.97" width="2.46667" height="0.3" fill="black"/>
-<rect x="112.482" y="183.537" width="6.3176" height="0.123478" fill="black"/>
-<rect x="129.193" y="181.45" width="2.46667" height="0.3" fill="black"/>
-<rect x="129.193" y="182.93" width="2.46667" height="0.3" fill="black"/>
-<rect x="131.66" y="164" width="0.3" height="19.661" fill="black"/>
-<rect x="131.66" y="173.73" width="4.555" height="0.2" fill="black"/>
-<text x="110" y="188.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F10: expect CODE=287  VALUE=23.91667</text>
-<text x="110" y="192.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer +3.33 mm; codes 0/286 in view)</text>
-<rect x="45" y="197.661" width="74" height="0.6" fill="black"/>
-<rect x="45" y="196.961" width="0.3" height="2" fill="black"/>
-<rect x="52.4" y="196.961" width="0.3" height="2" fill="black"/>
-<rect x="59.8" y="196.961" width="0.3" height="2" fill="black"/>
-<rect x="67.2" y="196.961" width="0.3" height="2" fill="black"/>
-<rect x="74.6" y="196.961" width="0.3" height="2" fill="black"/>
-<rect x="82" y="196.961" width="0.3" height="2" fill="black"/>
-<rect x="89.4" y="196.961" width="0.3" height="2" fill="black"/>
-<rect x="96.8" y="196.961" width="0.3" height="2" fill="black"/>
-<rect x="104.2" y="196.961" width="0.3" height="2" fill="black"/>
-<rect x="111.6" y="196.961" width="0.3" height="2" fill="black"/>
-<rect x="119" y="196.961" width="0.3" height="2" fill="black"/>
-<text x="45" y="203.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">74 mm = 10 pitches - verify print scale (100 %).</text>
-<text x="45" y="209.661" font-size="2.2" font-family="Helvetica, Arial, sans-serif" fill="#555555">align the printed frame with the camera view (code zone at the frame's left edge, pointer at mid-height); the decoder must return the code of the strip nearest mid-height, never a neighbouring strip, pointer or marks.</text>
+<rect x="40" y="40" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
+<text x="40" y="38.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F1</text>
+<rect x="42.4819" y="40" width="6.3176" height="0.123478" fill="black"/>
+<rect x="49.326" y="40" width="1.05293" height="0.123478" fill="black"/>
+<rect x="51.4319" y="40" width="0.526467" height="0.123478" fill="black"/>
+<rect x="59.1929" y="40.4305" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="41.9105" width="2.46667" height="0.3" fill="black"/>
+<rect x="42.4819" y="45.4775" width="6.3176" height="2.046" fill="black"/>
+<rect x="56.7756" y="46.3505" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="43.3905" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="44.8705" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="47.8305" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="49.3105" width="2.46667" height="0.3" fill="black"/>
+<rect x="42.4819" y="52.8775" width="6.3176" height="2.046" fill="black"/>
+<rect x="53.5377" y="52.8775" width="0.526467" height="2.046" fill="black"/>
+<rect x="56.7756" y="53.7505" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="50.7905" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="52.2705" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="55.2305" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="56.7105" width="2.46667" height="0.3" fill="black"/>
+<rect x="61.6596" y="40" width="0.3" height="19.661" fill="black"/>
+<rect x="61.6596" y="49.7305" width="4.555" height="0.2" fill="black"/>
+<text x="40" y="64.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F1: expect CODE=0  VALUE=0.00000  FINE=23.96250</text>
+<text x="40" y="68.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer -3.33 mm; codes 1/287 in view)</text>
+<rect x="135" y="40" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
+<text x="135" y="38.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F2</text>
+<rect x="137.482" y="40" width="6.3176" height="0.863478" fill="black"/>
+<rect x="145.905" y="40" width="3.1588" height="0.863478" fill="black"/>
+<rect x="154.193" y="41.1705" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="42.6505" width="2.46667" height="0.3" fill="black"/>
+<rect x="137.482" y="46.2175" width="6.3176" height="2.046" fill="black"/>
+<rect x="145.905" y="46.2175" width="2.63234" height="2.046" fill="black"/>
+<rect x="151.776" y="47.0905" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="44.1305" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="45.6105" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="48.5705" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="50.0505" width="2.46667" height="0.3" fill="black"/>
+<rect x="137.482" y="53.6175" width="6.3176" height="2.046" fill="black"/>
+<rect x="145.905" y="53.6175" width="1.5794" height="2.046" fill="black"/>
+<rect x="148.011" y="53.6175" width="0.526467" height="2.046" fill="black"/>
+<rect x="151.776" y="54.4905" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="51.5305" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="53.0105" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="55.9705" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="57.4505" width="2.46667" height="0.3" fill="black"/>
+<rect x="156.66" y="40" width="0.3" height="19.661" fill="black"/>
+<rect x="156.66" y="49.7305" width="4.555" height="0.2" fill="black"/>
+<text x="135" y="64.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F2: expect CODE=43  VALUE=3.58333  FINE=3.55417</text>
+<text x="135" y="68.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer -2.59 mm; codes 42/44 in view)</text>
+<rect x="40" y="71" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
+<text x="40" y="69.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F3</text>
+<rect x="42.4819" y="71" width="6.3176" height="1.60348" fill="black"/>
+<rect x="50.3789" y="71" width="3.1588" height="1.60348" fill="black"/>
+<rect x="56.7756" y="71.4305" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="72.9105" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="74.3905" width="2.46667" height="0.3" fill="black"/>
+<rect x="42.4819" y="77.9575" width="6.3176" height="2.046" fill="black"/>
+<rect x="50.3789" y="77.9575" width="3.68527" height="2.046" fill="black"/>
+<rect x="56.7756" y="78.8305" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="75.8705" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="77.3505" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="80.3105" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="81.7905" width="2.46667" height="0.3" fill="black"/>
+<rect x="42.4819" y="85.3575" width="6.3176" height="2.046" fill="black"/>
+<rect x="50.3789" y="85.3575" width="2.63233" height="2.046" fill="black"/>
+<rect x="53.5377" y="85.3575" width="0.526467" height="2.046" fill="black"/>
+<rect x="56.7756" y="86.2305" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="83.2705" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="84.7505" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="87.7105" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="89.1905" width="2.46667" height="0.3" fill="black"/>
+<rect x="61.6596" y="71" width="0.3" height="19.661" fill="black"/>
+<rect x="61.6596" y="80.7305" width="4.555" height="0.2" fill="black"/>
+<text x="40" y="95.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F3: expect CODE=85  VALUE=7.08333  FINE=7.06250</text>
+<text x="40" y="99.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer -1.85 mm; codes 84/86 in view)</text>
+<rect x="135" y="71" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
+<text x="135" y="69.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F4</text>
+<rect x="137.482" y="71.2975" width="6.3176" height="2.046" fill="black"/>
+<rect x="145.379" y="71.2975" width="0.526467" height="2.046" fill="black"/>
+<rect x="148.538" y="71.2975" width="0.526467" height="2.046" fill="black"/>
+<rect x="151.776" y="72.1705" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="73.6505" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="75.1305" width="2.46667" height="0.3" fill="black"/>
+<rect x="137.482" y="78.6975" width="6.3176" height="2.046" fill="black"/>
+<rect x="145.379" y="78.6975" width="0.526467" height="2.046" fill="black"/>
+<rect x="151.776" y="79.5705" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="76.6105" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="78.0905" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="81.0505" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="82.5305" width="2.46667" height="0.3" fill="black"/>
+<rect x="137.482" y="86.0975" width="6.3176" height="2.046" fill="black"/>
+<rect x="144.852" y="86.0975" width="1.05293" height="2.046" fill="black"/>
+<rect x="151.776" y="86.9705" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="84.0105" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="85.4905" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="88.4505" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="89.9305" width="2.46667" height="0.3" fill="black"/>
+<rect x="156.66" y="71" width="0.3" height="19.661" fill="black"/>
+<rect x="156.66" y="80.7305" width="4.555" height="0.2" fill="black"/>
+<text x="135" y="95.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F4: expect CODE=127  VALUE=10.58333  FINE=10.57083</text>
+<text x="135" y="99.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer -1.11 mm; codes 126/128 in view)</text>
+<rect x="40" y="102" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
+<text x="40" y="100.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F5</text>
+<rect x="42.4819" y="103.037" width="6.3176" height="2.046" fill="black"/>
+<rect x="49.8525" y="103.037" width="1.05293" height="2.046" fill="black"/>
+<rect x="51.4319" y="103.037" width="2.63233" height="2.046" fill="black"/>
+<rect x="56.7756" y="103.91" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="102.43" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="105.39" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="106.87" width="2.46667" height="0.3" fill="black"/>
+<rect x="42.4819" y="110.437" width="6.3176" height="2.046" fill="black"/>
+<rect x="49.8525" y="110.437" width="1.05293" height="2.046" fill="black"/>
+<rect x="51.4319" y="110.437" width="1.5794" height="2.046" fill="black"/>
+<rect x="53.5377" y="110.437" width="0.526467" height="2.046" fill="black"/>
+<rect x="56.7756" y="111.31" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="108.35" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="109.83" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="112.79" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="114.27" width="2.46667" height="0.3" fill="black"/>
+<rect x="42.4819" y="117.837" width="6.3176" height="2.046" fill="black"/>
+<rect x="49.8525" y="117.837" width="1.05293" height="2.046" fill="black"/>
+<rect x="51.4319" y="117.837" width="1.5794" height="2.046" fill="black"/>
+<rect x="56.7756" y="118.71" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="115.75" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="117.23" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="120.19" width="2.46667" height="0.3" fill="black"/>
+<rect x="61.6596" y="102" width="0.3" height="19.661" fill="black"/>
+<rect x="61.6596" y="111.73" width="4.555" height="0.2" fill="black"/>
+<text x="40" y="126.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F5: expect CODE=150  VALUE=12.50000  FINE=12.49583</text>
+<text x="40" y="130.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer -0.37 mm; codes 149/151 in view)</text>
+<rect x="135" y="102" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
+<text x="135" y="100.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F6</text>
+<rect x="137.482" y="103.777" width="6.3176" height="2.046" fill="black"/>
+<rect x="144.852" y="103.777" width="3.1588" height="2.046" fill="black"/>
+<rect x="148.538" y="103.777" width="0.526467" height="2.046" fill="black"/>
+<rect x="151.776" y="104.65" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="103.17" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="106.13" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="107.61" width="2.46667" height="0.3" fill="black"/>
+<rect x="137.482" y="111.177" width="6.3176" height="2.046" fill="black"/>
+<rect x="144.852" y="111.177" width="4.21174" height="2.046" fill="black"/>
+<rect x="151.776" y="112.05" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="109.09" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="110.57" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="113.53" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="115.01" width="2.46667" height="0.3" fill="black"/>
+<rect x="137.482" y="118.577" width="6.3176" height="2.046" fill="black"/>
+<rect x="144.852" y="118.577" width="3.68527" height="2.046" fill="black"/>
+<rect x="151.776" y="119.45" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="116.49" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="117.97" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="120.93" width="2.46667" height="0.3" fill="black"/>
+<rect x="156.66" y="102" width="0.3" height="19.661" fill="black"/>
+<rect x="156.66" y="111.73" width="4.555" height="0.2" fill="black"/>
+<text x="135" y="126.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F6: expect CODE=170  VALUE=14.16667  FINE=14.17083</text>
+<text x="135" y="130.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer +0.37 mm; codes 169/171 in view)</text>
+<rect x="40" y="133" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
+<text x="40" y="131.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F7</text>
+<rect x="42.4819" y="135.517" width="6.3176" height="2.046" fill="black"/>
+<rect x="49.8525" y="135.517" width="0.526467" height="2.046" fill="black"/>
+<rect x="50.9054" y="135.517" width="0.526467" height="2.046" fill="black"/>
+<rect x="52.4848" y="135.517" width="0.526467" height="2.046" fill="black"/>
+<rect x="56.7756" y="136.39" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="133.43" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="134.91" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="137.87" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="139.35" width="2.46667" height="0.3" fill="black"/>
+<rect x="42.4819" y="142.917" width="6.3176" height="2.046" fill="black"/>
+<rect x="49.8525" y="142.917" width="0.526467" height="2.046" fill="black"/>
+<rect x="50.9054" y="142.917" width="0.526467" height="2.046" fill="black"/>
+<rect x="51.9583" y="142.917" width="1.05293" height="2.046" fill="black"/>
+<rect x="56.7756" y="143.79" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="140.83" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="142.31" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="145.27" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="146.75" width="2.46667" height="0.3" fill="black"/>
+<rect x="42.4819" y="150.317" width="6.3176" height="2.046" fill="black"/>
+<rect x="49.8525" y="150.317" width="0.526467" height="2.046" fill="black"/>
+<rect x="50.9054" y="150.317" width="0.526467" height="2.046" fill="black"/>
+<rect x="51.9583" y="150.317" width="1.05293" height="2.046" fill="black"/>
+<rect x="53.5377" y="150.317" width="0.526467" height="2.046" fill="black"/>
+<rect x="56.7756" y="151.19" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="148.23" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="149.71" width="2.46667" height="0.3" fill="black"/>
+<rect x="61.6596" y="133" width="0.3" height="19.661" fill="black"/>
+<rect x="61.6596" y="142.73" width="4.555" height="0.2" fill="black"/>
+<text x="40" y="157.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F7: expect CODE=200  VALUE=16.66667  FINE=16.67917</text>
+<text x="40" y="161.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer +1.11 mm; codes 199/201 in view)</text>
+<rect x="135" y="133" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
+<text x="135" y="131.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F8</text>
+<rect x="137.482" y="136.257" width="6.3176" height="2.046" fill="black"/>
+<rect x="144.852" y="136.257" width="0.526467" height="2.046" fill="black"/>
+<rect x="145.905" y="136.257" width="2.63234" height="2.046" fill="black"/>
+<rect x="151.776" y="137.13" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="134.17" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="135.65" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="138.61" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="140.09" width="2.46667" height="0.3" fill="black"/>
+<rect x="137.482" y="143.657" width="6.3176" height="2.046" fill="black"/>
+<rect x="144.852" y="143.657" width="0.526467" height="2.046" fill="black"/>
+<rect x="145.905" y="143.657" width="3.1588" height="2.046" fill="black"/>
+<rect x="151.776" y="144.53" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="141.57" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="143.05" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="146.01" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="147.49" width="2.46667" height="0.3" fill="black"/>
+<rect x="137.482" y="151.057" width="6.3176" height="1.60348" fill="black"/>
+<rect x="144.852" y="151.057" width="0.526467" height="1.60348" fill="black"/>
+<rect x="145.905" y="151.057" width="2.10587" height="1.60348" fill="black"/>
+<rect x="148.538" y="151.057" width="0.526467" height="1.60348" fill="black"/>
+<rect x="151.776" y="151.93" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="148.97" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="150.45" width="2.46667" height="0.3" fill="black"/>
+<rect x="156.66" y="133" width="0.3" height="19.661" fill="black"/>
+<rect x="156.66" y="142.73" width="4.555" height="0.2" fill="black"/>
+<text x="135" y="157.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F8: expect CODE=213  VALUE=17.75000  FINE=17.77083</text>
+<text x="135" y="161.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer +1.85 mm; codes 212/214 in view)</text>
+<rect x="40" y="164" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
+<text x="40" y="162.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F9</text>
+<rect x="42.4819" y="167.997" width="6.3176" height="2.046" fill="black"/>
+<rect x="49.8525" y="167.997" width="0.526467" height="2.046" fill="black"/>
+<rect x="53.5377" y="167.997" width="0.526467" height="2.046" fill="black"/>
+<rect x="56.7756" y="168.87" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="165.91" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="167.39" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="170.35" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="171.83" width="2.46667" height="0.3" fill="black"/>
+<rect x="42.4819" y="175.397" width="6.3176" height="2.046" fill="black"/>
+<rect x="49.8525" y="175.397" width="0.526467" height="2.046" fill="black"/>
+<rect x="56.7756" y="176.27" width="4.884" height="0.3" fill="black"/>
+<rect x="59.1929" y="173.31" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="174.79" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="177.75" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="179.23" width="2.46667" height="0.3" fill="black"/>
+<rect x="42.4819" y="182.797" width="6.3176" height="0.863478" fill="black"/>
+<rect x="49.326" y="182.797" width="1.05293" height="0.863478" fill="black"/>
+<rect x="59.1929" y="180.71" width="2.46667" height="0.3" fill="black"/>
+<rect x="59.1929" y="182.19" width="2.46667" height="0.3" fill="black"/>
+<rect x="61.6596" y="164" width="0.3" height="19.661" fill="black"/>
+<rect x="61.6596" y="173.73" width="4.555" height="0.2" fill="black"/>
+<text x="40" y="188.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F9: expect CODE=255  VALUE=21.25000  FINE=21.27917</text>
+<text x="40" y="192.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer +2.59 mm; codes 254/256 in view)</text>
+<rect x="135" y="164" width="26.2146" height="19.661" fill="none" stroke="black" stroke-width="0.25"/>
+<text x="135" y="162.8" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F10</text>
+<rect x="137.482" y="168.737" width="6.3176" height="2.046" fill="black"/>
+<rect x="144.326" y="168.737" width="1.05293" height="2.046" fill="black"/>
+<rect x="146.432" y="168.737" width="0.526467" height="2.046" fill="black"/>
+<rect x="148.538" y="168.737" width="0.526467" height="2.046" fill="black"/>
+<rect x="151.776" y="169.61" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="166.65" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="168.13" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="171.09" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="172.57" width="2.46667" height="0.3" fill="black"/>
+<rect x="137.482" y="176.137" width="6.3176" height="2.046" fill="black"/>
+<rect x="144.326" y="176.137" width="1.05293" height="2.046" fill="black"/>
+<rect x="146.432" y="176.137" width="0.526467" height="2.046" fill="black"/>
+<rect x="151.776" y="177.01" width="4.884" height="0.3" fill="black"/>
+<rect x="154.193" y="174.05" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="175.53" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="178.49" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="179.97" width="2.46667" height="0.3" fill="black"/>
+<rect x="137.482" y="183.537" width="6.3176" height="0.123478" fill="black"/>
+<rect x="154.193" y="181.45" width="2.46667" height="0.3" fill="black"/>
+<rect x="154.193" y="182.93" width="2.46667" height="0.3" fill="black"/>
+<rect x="156.66" y="164" width="0.3" height="19.661" fill="black"/>
+<rect x="156.66" y="173.73" width="4.555" height="0.2" fill="black"/>
+<text x="135" y="188.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">F10: expect CODE=287  VALUE=23.91667  FINE=23.95417</text>
+<text x="135" y="192.161" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="#555555">(pointer +3.33 mm; codes 0/286 in view)</text>
+<rect x="40" y="197.661" width="74" height="0.6" fill="black"/>
+<rect x="40" y="196.961" width="0.3" height="2" fill="black"/>
+<rect x="47.4" y="196.961" width="0.3" height="2" fill="black"/>
+<rect x="54.8" y="196.961" width="0.3" height="2" fill="black"/>
+<rect x="62.2" y="196.961" width="0.3" height="2" fill="black"/>
+<rect x="69.6" y="196.961" width="0.3" height="2" fill="black"/>
+<rect x="77" y="196.961" width="0.3" height="2" fill="black"/>
+<rect x="84.4" y="196.961" width="0.3" height="2" fill="black"/>
+<rect x="91.8" y="196.961" width="0.3" height="2" fill="black"/>
+<rect x="99.2" y="196.961" width="0.3" height="2" fill="black"/>
+<rect x="106.6" y="196.961" width="0.3" height="2" fill="black"/>
+<rect x="114" y="196.961" width="0.3" height="2" fill="black"/>
+<text x="40" y="203.661" font-size="2.5" font-family="Helvetica, Arial, sans-serif" fill="black">74 mm = 10 pitches - verify print scale (100 %).</text>
+<text x="40" y="209.661" font-size="2.2" font-family="Helvetica, Arial, sans-serif" fill="#555555">align the printed frame with the camera view (code zone at the frame's left edge, pointer at mid-height); the decoder must return the code of the strip nearest mid-height, never a neighbouring strip, pointer or marks.</text>
 </svg>
