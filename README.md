@@ -397,8 +397,9 @@ naming the exact fine stage that failed, with the numbers to fix it:
 - `pointer offset D sectors out of range (ptrY=.. stripY=..
   sectorPx=..)` - the pointer was measured but sits ~half a sector
   from the decoded strip's centre: wrong strip decoded, geometry
-  scaled wrong (SECTOR_CELLS/CAL_CELL_PX), or a sign issue - check
-  `CIRCLE_FINE_FLIP`.
+  scaled wrong (SECTOR_CELLS/CAL_CELL_PX), or a direction issue -
+  check `/debug` `dir=` (auto-learned; `unknown` = no second strip
+  decoded yet).
 
 One 5-min sector is 7.4 mm; if the pointer is located to
 ~0.2 px at ~13 px/cell, the fine resolution is ~0.05 sector = ~15
@@ -410,12 +411,19 @@ Requirements and knobs:
   (`CAL_CELL_PX` ~13 via `/celpx?v=13`, `STRIP_COL_*` ~35..395). At
   the close framing (CAL 19) the zone falls outside the frame and
   reading silently degrades to coarse (`FINE=0`) - by design.
-- `CIRCLE_FINE_FLIP`: set to 1 if codes increase UPWARD in the frame
-  (default 0 = codes increase downward, as painted and as in the test
-  targets). Check the `DELTA` sign against a known slew. If `/jpg`
-  looks flipped upside down, fix the sensor first with `/flip?v=1`
-  (a vertical flip is what inverts the sweep direction / DELTA sign);
-  only use `CIRCLE_FINE_FLIP` if you want to keep the flipped image.
+- Direction: learned AUTOMATICALLY from the second strip in view --
+  the FOV spans ~2.66 sectors, so a neighbouring code is almost
+  always visible; decoding it tells whether codes advance downward
+  (+Y) or upward, and the fine correction follows (sticky in RAM,
+  re-confirmed nearly every frame; costs ~1-2 ms of the ~180 ms
+  frame). `/debug` shows the learned direction as
+  `fine=<hits>/<misses> dir=+1|-1|unknown last_delta=..`. The
+  `CIRCLE_FINE_FLIP` flag remains only as a FALLBACK for the rare
+  framing where no second strip ever decodes (set 1 if codes increase
+  UPWARD in the frame; default 0 = downward, as painted and as in the
+  test targets). If `/jpg` looks flipped upside down, fix the sensor
+  first with `/flip?v=1` (a vertical flip is what inverts the sweep
+  direction / DELTA sign).
 - Exposure matters more than for the coarse code: the pointer line is
   1-2 px tall, so it needs real contrast (`/debug` band stats, dark
   well under ~100).
@@ -747,8 +755,10 @@ python3 devtools/make_test_target_svg.py --wrap 360         # DEC neighbour code
 ## Next steps
 
 - Fine reading: done (`DELTA=`/`FINE=` in `/pos`; see the "Fine
-  reading" section) - verify the `DELTA` sign against a known slew
-  and set `CIRCLE_FINE_FLIP` if needed.
+  reading" section). The correction direction is auto-learned from
+  the second strip in view (`/debug` `dir=`); `CIRCLE_FINE_FLIP` is
+  only a fallback - verify against a known slew and set it only if
+  the FOV never shows two strips.
 - Band artwork generator for the code band: done
   (`make_code_strips_svg.py`, see "Printable code strips"); the
   graduation-mark band is the existing instrument artwork.

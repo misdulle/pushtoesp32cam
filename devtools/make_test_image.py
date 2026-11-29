@@ -111,6 +111,10 @@ SECTOR_CELLS = 14.056             # 5-min spacing / cell = 7.4 / 0.5265
 PZ_COV_FRAC = 0.70                # min dark coverage fraction per row
 PZ_THIN_FRAC = 0.70               # max run height (x cell) for 'thin'
 PZ_DARK_FRAC = 0.002              # sanity: zone must be >=0.2% dark
+# Fine-correction direction FALLBACK (mirror of the sketch): normally
+# learned from the second strip in view; used only when no second strip
+# decoded (e.g. single-strip rendering).
+CIRCLE_FINE_FLIP = 0              # 1 = codes increase upward in the frame
 
 
 def gray_from_code(n):
@@ -228,69 +232,18 @@ def otsu(hist, total):
     return best
 
 
-def gray_to_binary(g):
-    g ^= g >> 8      # 9-bit word: propagate MSB first, then halve shifts
-    g ^= g >> 4
-    g ^= g >> 2
-    g ^= g >> 1
-    return g & ((1 << N_BITS) - 1)
-
-
-def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None,
-           pz_cov_frac=PZ_COV_FRAC, pz_thin_frac=PZ_THIN_FRAC,
-           pz_thr_override=0):
-    """Radial-strip decode: locate the strip's row window (coverage per
-    row over the code-band columns, run nearest mid-height), then run
-    the 1-D pipeline along the radius, then measure the pointer line's
-    height in the pointer zone for the fine offset. Returns
-    (code index or None, delta in sectors or None)."""
-    x0, x1 = band_cols
-    ncols = x1 - x0
-
-    hist = [0] * 256
-    for y in range(h):
-        row = pix[y]
-        for x in range(x0, x1):
-            hist[row[x]] += 1
-    thr = otsu(hist, ncols * h)
-
-    # Strip rows: dark coverage per row within the code band. The
-    # marker alone (code 0, no dark data cells) gives 12/27 = 0.44 of
-    # the strip; the thin pointer line is rejected by the height filter.
-    min_cov = 0.30 * ncols
-    min_h = max(1, int(0.7 * cal_cell_px))
-    rowcov = [0] * h
-    for y in range(h):
-        row = pix[y]
-        c = 0
-        for x in range(x0, x1):
-            if row[x] <= thr:
-                c += 1
-        rowcov[y] = c
-
-    ys = ye = -1
-    best_dist = -1
-    rs = -1
-    for y in range(h + 1):
-        good = y < h and rowcov[y] >= min_cov
-        if good and rs < 0:
-            rs = y
-        elif not good and rs >= 0:
-            if y - rs >= min_h:
-                dist = abs((rs + y) // 2 - h // 2)
-                if best_dist < 0 or dist < best_dist:
-                    best_dist = dist
-                    ys, ye = rs, y
-            rs = -1
-    if ys < 0:
-        return None, None
-
-    # Radial profile along the strip's rows.
+def decode_strip_rows(pix, w, x0, x1, y0, y1, cal_cell_px, quiet=False):
+    """1-D radial pipeline over rows y0..y1 (mirror of the sketch's
+    decodeStripCode helper): average the strip's rows -> Otsu -> widest
+    dark run (the 12-cell marker, 11..13-cell guard) -> 9 fixed windows
+    after the gap -> Gray. Returns (code, pitch) or (None, None).
+    quiet=True for the secondary-strip direction probe (clipped strips
+    at the frame edge fail often there)."""
+    sr = y1 - y0
     prof = []
-    sr = ye - ys
     for x in range(x0, x1):
         acc = 0
-        for y in range(ys, ye):
+        for y in range(y0, y1):
             acc += pix[y][x]
         prof.append(acc // sr)
 
@@ -326,6 +279,91 @@ def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None,
         avg = sum(prof[xa:xb]) / (xb - xa)
         if avg <= bit_thr:
             gray |= 1 << (N_BITS - 1 - i)
+    return gray_to_binary(gray), pitch
+
+
+def gray_to_binary(g):
+    g ^= g >> 8      # 9-bit word: propagate MSB first, then halve shifts
+    g ^= g >> 4
+    g ^= g >> 2
+    g ^= g >> 1
+    return g & ((1 << N_BITS) - 1)
+
+
+def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None,
+           pz_cov_frac=PZ_COV_FRAC, pz_thin_frac=PZ_THIN_FRAC,
+           pz_thr_override=0, wrap=288):
+    """Radial-strip decode: locate the strip's row windows (coverage per
+    row over the code-band columns; best AND second-best run, both
+    nearest mid-height), decode the primary via the 1-D pipeline, learn
+    the fine-correction direction from the second strip's code (sticky
+    autoDir in the sketch), then measure the pointer line's height in
+    the pointer zone for the fine offset. Returns
+    (code index or None, delta in sectors or None)."""
+    x0, x1 = band_cols
+    ncols = x1 - x0
+
+    hist = [0] * 256
+    for y in range(h):
+        row = pix[y]
+        for x in range(x0, x1):
+            hist[row[x]] += 1
+    thr = otsu(hist, ncols * h)
+
+    # Strip rows: dark coverage per row within the code band. The
+    # marker alone (code 0, no dark data cells) gives 12/27 = 0.44 of
+    # the strip; the thin pointer line is rejected by the height filter.
+    min_cov = 0.30 * ncols
+    min_h = max(1, int(0.7 * cal_cell_px))
+    rowcov = [0] * h
+    for y in range(h):
+        row = pix[y]
+        c = 0
+        for x in range(x0, x1):
+            if row[x] <= thr:
+                c += 1
+        rowcov[y] = c
+
+    # Track the best AND second-best qualifying runs: the second strip
+    # in view (FOV spans ~2.66 sectors) reveals which way codes advance
+    # along Y -- the fine-correction direction.
+    ys = ye = ys2 = ye2 = -1
+    best_dist = best_dist2 = -1
+    rs = -1
+    for y in range(h + 1):
+        good = y < h and rowcov[y] >= min_cov
+        if good and rs < 0:
+            rs = y
+        elif not good and rs >= 0:
+            if y - rs >= min_h:
+                dist = abs((rs + y) // 2 - h // 2)
+                if best_dist < 0 or dist < best_dist:
+                    best_dist2, ys2, ye2 = best_dist, ys, ye
+                    best_dist, ys, ye = dist, rs, y
+                elif best_dist2 < 0 or dist < best_dist2:
+                    best_dist2, ys2, ye2 = dist, rs, y
+            rs = -1
+    if ys < 0:
+        return None, None
+
+    code, pitch = decode_strip_rows(pix, w, x0, x1, ys, ye, cal_cell_px)
+    if code is None:
+        return None, None
+
+    # Direction auto-detection (mirror of the sketch's decodeFb block):
+    # decode the second strip; if it is the neighbouring code, codes
+    # advance along sign(dy) -> dir=+1 means codes increase downward.
+    auto_dir = 0
+    if ys2 >= 0:
+        c2, _ = decode_strip_rows(pix, w, x0, x1, ys2, ye2,
+                                  cal_cell_px, quiet=True)
+        if c2 is not None:
+            dy = 0.5 * (ys2 + ye2 - 1) - 0.5 * (ys + ye - 1)
+            if c2 == (code + 1) % wrap:
+                auto_dir = 1 if dy >= 0 else -1
+            elif c2 == (code - 1 + wrap) % wrap:
+                auto_dir = -1 if dy >= 0 else 1
+    dirn = auto_dir if auto_dir else (-1 if CIRCLE_FINE_FLIP else 1)
 
     # Fine reading: thin dark runs (height < thin limit, i.e. the
     # pointer, not a strip) in the pointer-zone columns (from just
@@ -350,7 +388,7 @@ def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None,
             otsu(pz_hist, pz_total)
         pz_dark = sum(pz_hist[:pz_thr + 1])
         if pz_dark < PZ_DARK_FRAC * pz_total:    # no pointer ink
-            return gray_to_binary(gray), None
+            return code, None
         min_cov_p = max(1, int(pz_cov_frac * (p1 - p0)))
         thin_max = max(1, int(pz_thin_frac * cal_cell_px))
         prs = -1
@@ -376,11 +414,12 @@ def decode(pix, w, h, band_cols, cal_cell_px, pointer_cols=None,
             _, ry0, ry1 = best_run
             ptr_y = 0.5 * (ry0 + ry1 - 1)
             strip_y = 0.5 * (ys + ye - 1)
-            sector_px = (best_w / MARKER_CELLS) * SECTOR_CELLS
-            delta = (ptr_y - strip_y) / sector_px
+            sector_px = pitch * SECTOR_CELLS
+            # dirn: +1 codes advance downward (+Y), -1 upward.
+            delta = dirn * (ptr_y - strip_y) / sector_px
             if abs(delta) > 0.55:        # sanity, as in the sketch
                 delta = None
-    return gray_to_binary(gray), delta
+    return code, delta
 
 
 def write_bmp(path, pix, w, h):
@@ -435,8 +474,29 @@ def main():
     near = min(range(len(strip_rows)),
                key=lambda k: (abs((strip_rows[k][0] + strip_rows[k][1]) // 2 - mid), k))
 
+    wrap = 288 if args.axis == "ha" else 360
+
+    # Expected fine-correction direction from the rendered layout:
+    # codes[k] sit top-to-bottom; if the neighbour below the near strip
+    # has code+1 the codes advance downward (dir +1), code-1 -> dir -1;
+    # no adjacent-code neighbour -> the sketch/mirror falls back to
+    # CIRCLE_FINE_FLIP (0 -> dir +1).
+    exp_dir = -1 if CIRCLE_FINE_FLIP else 1
+    if near + 1 < len(args.codes):
+        below = args.codes[near + 1]
+        if below == (args.codes[near] + 1) % wrap:
+            exp_dir = 1
+        elif below == (args.codes[near] - 1) % wrap:
+            exp_dir = -1
+    elif near >= 1:
+        above = args.codes[near - 1]
+        if above == (args.codes[near] + 1) % wrap:
+            exp_dir = -1
+        elif above == (args.codes[near] - 1) % wrap:
+            exp_dir = 1
+
     # Self-check 1: full frame decodes to the strip nearest mid-height.
-    got, delta = decode(pix, w, h, band_cols, args.cal_cell_px)
+    got, delta = decode(pix, w, h, band_cols, args.cal_cell_px, wrap=wrap)
     ok1 = got == args.codes[near]
 
     # Self-check 3: the fine offset matches the ground-truth pointer
@@ -446,7 +506,7 @@ def main():
     ptr_y = float(h // 2 + args.pointer_shift)
     y0n, y1n = strip_rows[near]
     strip_y = 0.5 * (y0n + y1n - 1)
-    exp_delta = (ptr_y - strip_y) / (args.cell * SECTOR_CELLS)
+    exp_delta = exp_dir * (ptr_y - strip_y) / (args.cell * SECTOR_CELLS)
     ok3 = delta is not None and abs(delta - exp_delta) <= 0.06
     # Self-check 2: with the nearest strip cropped away, the decoder
     # must lock onto the other one (adjacent strips in view).
@@ -463,7 +523,7 @@ def main():
             cut = strip_rows[near][1]       # nearest strip at the top
             sub = pix[cut:]
             h2 = h - cut
-        got2, _ = decode(sub, w, h2, band_cols, args.cal_cell_px)
+        got2, _ = decode(sub, w, h2, band_cols, args.cal_cell_px, wrap=wrap)
         ok2 = got2 == args.codes[other]
 
     status = "ok" if (ok1 and ok2 and ok3) else "FAILED"

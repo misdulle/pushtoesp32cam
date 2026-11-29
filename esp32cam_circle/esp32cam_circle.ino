@@ -160,10 +160,14 @@
   SECTOR_CELLS    5-min spacing in cells (7.4 / 0.5265 mm): converts
                   the measured pointer-to-strip-centre offset in px
                   to sectors.
-  CIRCLE_FINE_FLIP  set to 1 if codes increase UPWARD in the frame
-                  (default 0: codes increase downward, as painted and
-                  as in the test targets; check the DELTA sign against
-                  a known slew and flip if VALUE moves the wrong way).
+  CIRCLE_FINE_FLIP  FALLBACK only: the fine-correction direction is
+                  normally learned automatically from the second code
+                  strip in view (sticky in RAM, see autoDir in
+                  decodeFb; /debug reports it as fine dir=). Set this
+                  to 1 if codes increase UPWARD in the frame and the
+                  FOV rarely shows two strips at once (default 0:
+                  codes increase downward, as painted and as in the
+                  test targets).
 */
 #define CAL_CELL_PX 19
 #define STRIP_COL_START 50
@@ -428,6 +432,103 @@ char decodeErr[112];
   ignore unknown lines (they scan for VALUE=), so it is safe to add.
 */
 char fineErr[128];
+/*
+  Fine-correction direction relative to the coarse code, learned from
+  the second strip in view (see decodeFb): +1 = codes advance downward
+  along +Y, -1 = upward, 0 = not determined yet. Sticky across frames.
+*/
+int autoDir = 0;
+
+/*
+  Decode the code strip occupying rows y0..y1 (exclusive) of the frame
+  with the radial profile pipeline: average the strip's rows -> Otsu ->
+  widest dark run (the 12-cell marker, 11..13-cell guard) -> 9 fixed
+  windows after the gap -> Gray. Returns the code (0..2^N_BITS-1) or
+  -1; *pitch_out (when non-NULL) gets the measured cell pitch in px.
+  quiet=1 for the secondary-strip direction probe: clipped strips at
+  the frame edge fail often and must not touch decodeErr.
+*/
+int decodeStripCode(camera_fb_t* fb, int cStart, int cEnd,
+                    int y0, int y1, int cellPx, int quiet,
+                    float* pitch_out) {
+  const int w = fb->width;
+  const int profLen = cEnd - cStart;
+  const int sr = y1 - y0;
+  static uint32_t hist[256];
+  static uint8_t prof[1600];
+  for (int x = 0; x < profLen; x++) {
+    unsigned long acc = 0;
+    for (int y = 0; y < sr; y++) {
+      acc += fb->buf[(size_t)(y0 + y) * w + cStart + x];
+    }
+    prof[x] = (uint8_t)(acc / sr);
+  }
+  memset(hist, 0, sizeof(hist));
+  for (int x = 0; x < profLen; x++) hist[prof[x]]++;
+  int thr = otsuThreshold(hist, profLen);
+  float darkSum = 0.0f;
+  long darkCnt = 0;
+  float whiteSum = 0.0f;
+  long whiteCnt = 0;
+  for (int v = 0; v < 256; v++) {
+    if (!hist[v]) continue;
+    if (v <= thr) {
+      darkSum += (float)v * hist[v];
+      darkCnt += hist[v];
+    } else {
+      whiteSum += (float)v * hist[v];
+      whiteCnt += hist[v];
+    }
+  }
+  float bitThr = thr;
+  if (darkCnt > 0 && whiteCnt > 0) {
+    bitThr = 0.5f * (darkSum / darkCnt + whiteSum / whiteCnt);
+  }
+  int markerW = 0;
+  int markerStart = findWidestDarkRun(prof, profLen, thr, &markerW);
+  if (markerStart < 0) {
+    if (!quiet) {
+      snprintf(decodeErr, sizeof(decodeErr),
+               "no dark run in strip (thr=%d) - all white?", thr);
+    }
+    return -1;
+  }
+  if (markerW < 11 * cellPx || markerW > 13 * cellPx) {
+    if (!quiet) {
+      snprintf(decodeErr, sizeof(decodeErr),
+               "widest dark run=%dpx, marker should be 11..13x cell=%dpx "
+               "- CAL_CELL_PX? region covers marks?", markerW, cellPx);
+    }
+    return -1;
+  }
+  float pitch = (float)markerW / MARKER_CELLS;
+  if (pitch_out) *pitch_out = pitch;
+  uint16_t gray = 0;
+  int bandStart = markerStart + markerW + (int)(GAP_CELLS * pitch + 0.5f);
+  for (int i = 0; i < N_BITS; i++) {
+    int x0 = bandStart + (int)(i * pitch + 0.5f);
+    int x1 = bandStart + (int)((i + 1) * pitch + 0.5f);
+    if (x0 < 0 || x1 <= x0 || x1 > profLen) {
+      if (!quiet) {
+        snprintf(decodeErr, sizeof(decodeErr),
+                 "data cells run past strip end (bit %d ends %d, strip %dpx) "
+                 "- pitch/calibration?", i, x1, profLen);
+      }
+      return -1;
+    }
+    unsigned long acc = 0;
+    for (int x = x0; x < x1; x++) acc += prof[x];
+    float avg = (float)acc / (x1 - x0);
+    if (avg <= bitThr) {
+#if CIRCLE_STRIP_FLIP
+      gray |= (1 << i);
+#else
+      gray |= (1 << (N_BITS - 1 - i));
+#endif
+    }
+  }
+  return (int)grayToBinary(gray);
+}
 
 bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
   if (delta_out) *delta_out = NAN;   /* fine offset in sectors */
@@ -455,7 +556,6 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
   /* uint32_t bins: a strip region can hold >65535 pixels of one level. */
   static uint32_t hist[256];
   static uint16_t rowcov[1200];
-  static uint8_t prof[1600];
   memset(hist, 0, sizeof(hist));
   memset(rowcov, 0, sizeof(uint16_t) * h);
 
@@ -482,13 +582,18 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
     region-alignment slop) and at least 0.7 cells tall (the horizontal
     pointer line is thinner). Of the qualifying runs take the one
     closest to mid-height -- the fixed pointer selects the current
-    strip.
+    strip -- and also track the second-best run: with a 2.66-sector
+    FOV a neighbouring strip is almost always visible too, and its
+    code tells which way codes advance along Y (fine-correction
+    direction, see below).
   */
   int minCov = (int)(0.30f * cols);
   int minHeight = (int)(0.7f * cellPx);
   if (minHeight < 1) minHeight = 1;
   int stripY0 = -1, stripY1 = -1;
+  int strip2Y0 = -1, strip2Y1 = -1;
   long bestDist = -1;
+  long bestDist2 = -1;
   int rs = -1;
   /* diagnostics: best coverage seen and tallest run seen (any height) */
   int maxCov = 0;
@@ -504,9 +609,16 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
         long dist = (long)(rs + y) / 2 - h / 2;
         if (dist < 0) dist = -dist;
         if (bestDist < 0 || dist < bestDist) {
+          bestDist2 = bestDist;
+          strip2Y0 = stripY0;
+          strip2Y1 = stripY1;
           bestDist = dist;
           stripY0 = rs;
           stripY1 = y;
+        } else if (bestDist2 < 0 || dist < bestDist2) {
+          bestDist2 = dist;
+          strip2Y0 = rs;
+          strip2Y1 = y;
         }
       }
       rs = -1;
@@ -528,82 +640,40 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
     return false;
   }
 
-  /* Radial profile along the strip's rows. */
-  int profLen = cEnd - cStart;
-  int sr = stripY1 - stripY0;
-  for (int x = 0; x < profLen; x++) {
-    unsigned long acc = 0;
-    for (int y = 0; y < sr; y++) {
-      acc += fb->buf[(size_t)(stripY0 + y) * w + cStart + x];
-    }
-    prof[x] = (uint8_t)(acc / sr);
-  }
-
-  memset(hist, 0, sizeof(hist));
-  for (int y = 0; y < profLen; y++) hist[prof[y]]++;
-  thr = otsuThreshold(hist, profLen);
-
-  float darkSum = 0.0f;
-  long darkCnt = 0;
-  float whiteSum = 0.0f;
-  long whiteCnt = 0;
-  for (int v = 0; v < 256; v++) {
-    if (!hist[v]) continue;
-    if (v <= thr) {
-      darkSum += (float)v * hist[v];
-      darkCnt += hist[v];
-    } else {
-      whiteSum += (float)v * hist[v];
-      whiteCnt += hist[v];
-    }
-  }
-  float bitThr = thr;
-  if (darkCnt > 0 && whiteCnt > 0) {
-    bitThr = 0.5f * (darkSum / darkCnt + whiteSum / whiteCnt);
-  }
-
-  int markerW = 0;
-  int markerStart = findWidestDarkRun(prof, profLen, thr, &markerW);
-  if (markerStart < 0) {
-    snprintf(decodeErr, sizeof(decodeErr),
-             "no dark run in strip (thr=%d) - all white?", thr);
-    esp_camera_fb_return(fb);
-    return false;
-  }
-  if (markerW < 11 * cellPx || markerW > 13 * cellPx) {
-    snprintf(decodeErr, sizeof(decodeErr),
-             "widest dark run=%dpx, marker should be 11..13x cell=%dpx "
-             "- CAL_CELL_PX? region covers marks?",
-             markerW, cellPx);
+  /* Radial profile + marker + Gray decode, via the shared helper. */
+  float pitch = 0.0f;
+  int code = decodeStripCode(fb, cStart, cEnd, stripY0, stripY1,
+                             cellPx, 0, &pitch);
+  if (code < 0) {
     esp_camera_fb_return(fb);
     return false;
   }
 
-  float pitch = (float)markerW / MARKER_CELLS;
-  uint16_t gray = 0;
-  int bandStart = markerStart + markerW + (int)(GAP_CELLS * pitch + 0.5f);
-  for (int i = 0; i < N_BITS; i++) {
-    int y0 = bandStart + (int)(i * pitch + 0.5f);
-    int y1 = bandStart + (int)((i + 1) * pitch + 0.5f);
-    if (y0 < 0 || y1 <= y0 || y1 > profLen) {
-      snprintf(decodeErr, sizeof(decodeErr),
-               "data cells run past strip end (bit %d ends %d, strip %dpx) "
-               "- pitch/calibration?", i, y1, profLen);
-      esp_camera_fb_return(fb);
-      return false;
-    }
-    unsigned long acc = 0;
-    for (int dy = y0; dy < y1; dy++) acc += prof[dy];
-    float avg = (float)acc / (y1 - y0);
-    if (avg <= bitThr) {
-#if CIRCLE_STRIP_FLIP
-      gray |= (1 << i);
-#else
-      gray |= (1 << (N_BITS - 1 - i));
-#endif
+  /*
+    Direction of the fine correction, learned from the second strip
+    in view: decode it and see whether the neighbouring code sits
+    above or below the primary. Codes advance along the sweep
+    direction (strip2 below strip1 with c2 = code+1 -> codes grow
+    downward, dir=+1; c2 = code-1 -> dir=-1; mirrored above).
+    Sticky in RAM: re-confirmed on nearly every frame since the FOV
+    spans 2.66 sectors. Falls back to CIRCLE_FINE_FLIP when no
+    second strip has been decoded yet.
+  */
+  if (strip2Y0 >= 0) {
+    int c2 = decodeStripCode(fb, cStart, cEnd, strip2Y0, strip2Y1,
+                             cellPx, 1, NULL);
+    if (c2 >= 0) {
+      int wrap = (CIRCLE_AXIS == AXIS_HA) ? 288 : 360;
+      long dy = 0.5f * (strip2Y0 + strip2Y1 - 1) -
+                0.5f * (stripY0 + stripY1 - 1);
+      if (c2 == (code + 1) % wrap) {
+        autoDir = (dy >= 0) ? 1 : -1;
+      } else if (c2 == (code - 1 + wrap) % wrap) {
+        autoDir = (dy >= 0) ? -1 : 1;
+      }
     }
   }
-
+  int dir = autoDir ? autoDir : (CIRCLE_FINE_FLIP ? -1 : 1);
   /*
     Fine reading: measure the fixed pointer line's height in the
     pointer zone (right of the rim; the only ink there) and express it
@@ -710,10 +780,8 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
         float ptrY = 0.5f * (ptrY0 + ptrY1 - 1);
         float stripY = 0.5f * (stripY0 + stripY1 - 1);
         float sectorPx = pitch * SECTOR_CELLS;
-        delta = (ptrY - stripY) / sectorPx;
-  #if CIRCLE_FINE_FLIP
-        delta = -delta;
-  #endif
+        /* dir: +1 codes advance downward (+Y), -1 upward (auto-learned). */
+        delta = (float)dir * (ptrY - stripY) / sectorPx;
         /* Sanity: the pointer belongs to the decoded strip's sector. */
         if (delta > 0.55f || delta < -0.55f) {
           snprintf(fineErr, sizeof(fineErr),
@@ -728,7 +796,7 @@ bool decodeFb(camera_fb_t* fb, int* code_out, float* delta_out) {
   if (delta_out) *delta_out = delta;
 
   esp_camera_fb_return(fb);
-  *code_out = (int)grayToBinary(gray);
+  *code_out = code;
   decodeErr[0] = 0;
   return true;
 }
@@ -975,6 +1043,8 @@ void handleDebug() {
   msg += "vflip=" + String(sensorVflip) + " hmirror=" +
          String(sensorHmirror) + "\n";
   msg += "fine=" + String(fineCount) + "/" + String(fineMiss) +
+         " dir=" +
+         String(autoDir > 0 ? "+1" : (autoDir < 0 ? "-1" : "unknown")) +
          " last_delta=";
   msg += fineSeen ? String(lastFineDelta, 3) : String("none");
   msg += "\n";
